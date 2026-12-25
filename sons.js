@@ -1,4 +1,4 @@
-// Bruitages fabriqués : jouer(nom). Chaque son a un délai minimal pour ne pas saturer.
+// Bruitages : jouer(nom). Sons enregistrés (`pris`, tirés de bruits.bin, fait par outils/bruits.py) et sons fabriqués, souvent mêlés. Magie de taverne : grave, souffle, braise ; ni cloche ni sifflement aigu, l'utilisateur entendait un oiseau. Chaque son a un délai minimal pour ne pas saturer.
 const Sons = (() => {
   let ac, sortie, echo, mouille = false, muet = false, bruit; const dernier = {};
   const lance = autre => {
@@ -10,63 +10,78 @@ const Sons = (() => {
   const env = (v, d, t) => { const g = ac.createGain(); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0008, t + d); g.connect(sortie); if (mouille) g.connect(echo); return g; };
   const ton = (type, f, f2, v, d, q = 0) => { const t = ac.currentTime + q, o = ac.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f2, t + d); o.connect(env(v, d, t)); o.start(t); o.stop(t + d); };
   const souffle = (f, v, d, q = 0, type = 'bandpass') => { const t = ac.currentTime + q, s = ac.createBufferSource(), b = ac.createBiquadFilter(); s.buffer = bruit; b.type = type; b.frequency.value = f; s.connect(b).connect(env(v, d, t)); s.start(t, Math.random() * .4, d); };
-  // Souffle dont la hauteur glisse, montée douce ; cloche aux partiels inégaux ; `loin` ajoute l'écho
-  const vent = (f, f2, v, d, q = 0, Q = 1.2) => { const t = ac.currentTime + q, s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = bruit; s.loop = true; b.type = 'bandpass'; b.Q.value = Q; b.frequency.setValueAtTime(f, t); b.frequency.exponentialRampToValueAtTime(f2, t + d); g.gain.setValueAtTime(.0008, t); g.gain.exponentialRampToValueAtTime(v * 2.6, t + d * .4); g.gain.exponentialRampToValueAtTime(.0008, t + d); s.connect(b).connect(g).connect(sortie); if (mouille) g.connect(echo); s.start(t, Math.random() * .5); s.stop(t + d); };
-  const cloche = (f, v, d, q = 0) => [[1, 1], [2.76, .45], [5.4, .22]].forEach(([k, a]) => ton('sine', f * k, f * k * .998, v * a, d / Math.sqrt(k), q)), loin = f => () => { mouille = true; f(); mouille = false; }, H = (a, b) => a + Math.random() * (b - a);
+  // `loin` ajoute l'écho
+  const loin = f => () => { mouille = true; f(); mouille = false; }, H = (a, b) => a + Math.random() * (b - a);
+  // Sons enregistrés : ADPCM 4 bits, décodé au premier usage. Hauteur légèrement différente à chaque fois
+  let index = null, corps = null; const prets = {}, PAS = [7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767];
+  const charge = fetch('bruits.bin?v=2').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => { const n = new DataView(b).getUint32(0, true); index = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))); corps = new Uint8Array(b, 4 + n); }).catch(() => {}); // sans ce fichier, il reste les sons fabriqués
+  const decode = nom => { const [a, n] = index[nom], t = ac.createBuffer(1, n, 32000), d = t.getChannelData(0); let p = 0, i = 0; for (let k = 0; k < n; k++) { const o = corps[(a + k) >> 1], q = k & 1 ? o >> 4 : o & 15, s = PAS[i]; let e = s >> 3; if (q & 4) e += s; if (q & 2) e += s >> 1; if (q & 1) e += s >> 2; p = Math.max(-32768, Math.min(32767, q & 8 ? p - e : p + e)); i = Math.max(0, Math.min(88, i + [-1, -1, -1, -1, 2, 4, 6, 8][q & 7])); d[k] = p / 32768; } return t; };
+  const pris = (nom, v = 1, vit = 1, q = 0) => { if (!index || !index[nom]) return; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = prets[nom] || (prets[nom] = decode(nom)); s.playbackRate.value = vit * (.95 + Math.random() * .1); g.gain.value = v * .62; s.connect(g).connect(sortie); if (mouille) g.connect(echo); s.start(ac.currentTime + q); };
+  let tourP = 0; const un = (nom, n) => nom + (1 + Math.floor(Math.random() * n)); // une prise au hasard : deux pions posés ne font jamais tout à fait le même bruit
   const S = {
     // Un son par effet de magie.js ; game.js les déclenche tout seul
-    tuile: [.03, () => { ton('triangle', H(260, 500), 130, .55, .09); souffle(1800, .3, .04); }],
-    sceau: [.3, loin(() => { [98, 147, 196].forEach((f, i) => ton('sine', f, f * 1.5, .16, 1, i * .05)); vent(300, 1800, .14, .9, 0, 4); cloche(588, .09, 1.1, .12); })],
-    rayon: [.25, loin(() => { vent(700, 5200, .16, .8, 0, 3); [523, 784, 1047, 1568].forEach((f, i) => cloche(f, .06, .8, i * .07)); })],
-    tourbillon: [.25, loin(() => { for (let i = 0; i < 3; i++) vent(420 + i * 160, 1700 + i * 500, .22, .24, i * .13, 2.2); })],
-    etincelles: [.12, loin(() => { for (let i = 0; i < 7; i++) ton('sine', H(2200, 5200), H(1800, 4200), .1, .09, i * .035 + H(0, .02)); souffle(6200, .3, .18); })],
-    impact: [.12, loin(() => { ton('sine', 130, 38, .55, .32); souffle(260, .4, .2, 0, 'lowpass'); vent(2400, 300, .16, .3, .02); })],
-    runes: [.6, loin(() => { [73, 110, 165].forEach(f => ton('sawtooth', f, f * 1.01, .1, 1.1)); vent(200, 900, .1, 1, 0, 5); })],
-    pics: [.15, loin(() => { for (let i = 0; i < 6; i++) { cloche(H(1500, 3200), .05, .35, i * .035); souffle(4500, .16, .03, i * .035); } vent(5200, 1500, .12, .35); })],
-    bulles: [.15, () => { for (let i = 0; i < 9; i++) { const f = H(180, 520); ton('sine', f, f * 2.3, .13, .07, i * .06 + H(0, .04)); } souffle(300, .15, .4, 0, 'lowpass'); }],
-    dome: [.15, loin(() => { cloche(330, .2, 1); cloche(495, .12, .9, .03); vent(500, 2600, .12, .35); })],
-    confettis: [.2, loin(() => { souffle(1100, .4, .07); ton('triangle', 330, 90, .25, .09); for (let i = 0; i < 9; i++) souffle(H(2500, 5000), .06, .03, .08 + i * .05 + H(0, .03)); [784, 988, 1175].forEach((f, i) => cloche(f, .05, .5, .05 + i * .06)); })],
-    comete: [.09, loin(() => { vent(3200, 700, .15, .34, 0, 2.5); ton('sine', 1500, 420, .05, .32); })],
-    canon: [.2, loin(() => { ton('sine', 95, 30, .8, .5); souffle(700, .7, .08); souffle(220, .8, .7, .02, 'lowpass'); })],
-    tambour: [.1, loin(() => { for (const [q, v] of [[0, .6], [.2, .45], [.32, .45], [.46, .7]]) { ton('sine', 120, 62, v, .22, q); souffle(500, v * .35, .05, q); } })],
-    balai: [.2, () => { for (let i = 0; i < 3; i++) vent(1500, 3600, .3, .22, i * .2, .8); }],
-    bourrasque: [.2, loin(() => { vent(260, 1300, .5, .5, 0, 1.6); vent(900, 380, .4, .55, .3, 1.4); })],
-    miroir: [.2, loin(() => { [1319, 1047, 1319, 1568].forEach((f, i) => cloche(f, .09, .7, i * .09)); })],
-    croa: [.2, loin(() => { for (const q of [0, .2]) for (let i = 0; i < 7; i++) ton('square', 165 - i * 5, 120, .13, .025, q + i * .022); })],
-    sous: [.12, loin(() => { for (let i = 0; i < 6; i++) cloche(H(1900, 3100), .07, .25, i * .05); })],
-    ronces: [.12, () => { for (let i = 0; i < 9; i++) souffle(H(900, 3200), .3, .025, i * .035); ton('sawtooth', 90, 180, .08, .3); }],
-    poing: [.12, () => { ton('sine', 120, 34, .9, .32); souffle(260, .9, .3, 0, 'lowpass'); souffle(1500, .4, .06); for (let i = 0; i < 5; i++) ton('triangle', H(300, 620), 150, .1, .06, .16 + i * .05); }],
-    bravo: [.05, () => { souffle(H(1100, 1700), .6, .045); souffle(520, .3, .06); }],
-    rireS: [.3, () => { for (let i = 0; i < 5; i++) { ton('sawtooth', 132 - i * 9, 88 - i * 6, .16, .13, i * .19); souffle(620, .16, .1, i * .19); } }],
-    rireB: [.3, () => { for (let i = 0; i < 7; i++) { ton('square', 250 - (i % 2) * 30 - i * 6, 170, .06, .07, i * .12); souffle(1500, .12, .05, i * .12); } }],
-    lancer: [.08, () => vent(700, 2600, .4, .2, 0, 2)],
-    plante: [.05, () => { ton('triangle', 700, 240, .25, .1); souffle(2400, .35, .04); for (let i = 0; i < 4; i++) ton('sine', 420, 400, .06, .04, .05 + i * .05); }],
-    envol: [.15, () => vent(380, 1500, .32, .46, 0, 1.4)],
-    pose: [.05, () => { ton('triangle', 230, 95, .4, .09); souffle(1100, .22, .05); }],
-    choix: [.05, () => ton('triangle', 420, 520, .13, .07)],
-    survol: [.05, () => { souffle(2600, .07, .05); ton('triangle', 640, 760, .035, .05); }],
-    enseigne: [.3, () => { ton('sine', 120, 38, .7, .3); souffle(420, .5, .2, 0, 'lowpass'); [0, .05, .11, .19, .3, .44].forEach((d, i) => { ton('triangle', 1900 + i % 3 * 430, 1500, .16 - i * .02, .09, d); souffle(3600, .13 - i * .015, .05, d); }); }], // les chaînes se tendent, le bois claque
-    claque: [.06, () => { ton('sine', 150, 42, .65, .22); souffle(1300, .5, .06); souffle(380, .5, .16, 0, 'lowpass'); ton('triangle', 90, 50, .35, .2, .03); }],
-    glisse: [.08, () => { souffle(420, .3, .3, 0, 'lowpass'); ton('sawtooth', 70, 100, .08, .25); }],
-    prise: [.05, () => { ton('triangle', 180, 60, .5, .16); souffle(700, .4, .12); ton('square', 900, 300, .04, .08, .03); }],
-    bloque: [.1, () => { ton('square', 1250, 1100, .09, .3); ton('triangle', 1870, 1700, .14, .4); souffle(3000, .15, .05); }],
-    carte: [.05, () => { souffle(2400, .28, .1); souffle(1400, .2, .09, .05); }],
-    magie: [.1, () => [523, 659, 784, 1047].forEach((f, i) => ton('triangle', f, f * 1.01, .13, .3, i * .06))],
-    ennemi: [.1, () => [392, 311, 262].forEach((f, i) => { ton('triangle', f, f * .98, .2, .35, i * .09); ton('sawtooth', f / 2, f / 2, .05, .3, i * .09); })],
-    pus: [.08, () => { for (let i = 0; i < 3; i++) ton('sine', 170 + i * 60, 420 + i * 50, .22, .09, i * .07); souffle(420, .2, .2, 0, 'lowpass'); }],
-    glace: [.1, () => { [2100, 2700, 3300].forEach((f, i) => ton('triangle', f, f * .97, .07, .3, i * .04)); souffle(5200, .1, .2); }],
-    pouf: [.06, () => { souffle(420, 1.1, .3, 0, 'lowpass'); souffle(900, .45, .18); ton('sine', 190, 80, .25, .12); }],
-    crepite: [.12, () => { for (let i = 0; i < 9; i++) { const q = i * .045 + Math.random() * .03; souffle(3200 + Math.random() * 2600, .22, .025, q); ton('square', 900 + Math.random() * 1400, 200, .035, .03, q); } }],
-    foudre: [.15, loin(() => { souffle(3400, .55, .05); for (let i = 0; i < 5; i++) souffle(H(1500, 4500), .3, .04, .02 + i * .035); ton('sawtooth', 1500, 50, .1, .14); ton('sine', 70, 32, .5, .9, .04); souffle(170, .7, 1, .05, 'lowpass'); })],
-    boum: [.1, () => { ton('sine', 110, 30, .7, .5); souffle(500, .6, .35, 0, 'lowpass'); souffle(1900, .25, .12); }],
-    seisme: [.1, () => { for (let i = 0; i < 6; i++) souffle(180 + i * 40, .5, .12, i * .09, 'lowpass'); ton('sine', 55, 38, .5, .6); }],
-    rouleau: [.1, () => { ton('sawtooth', 62, 95, .25, .7); souffle(260, .5, .7, 0, 'lowpass'); }],
-    mur: [.05, () => { for (let i = 0; i < 3; i++) { ton('triangle', 140 - i * 15, 60, .4, .1, i * .08); souffle(600, .25, .07, i * .08); } }],
-    echec: [.2, () => [330, 311].forEach((f, i) => { ton('sawtooth', f, f, .11, .3, i * .16); ton('triangle', f / 2, f / 2, .25, .3, i * .16); })],
-    non: [.15, () => ton('square', 150, 110, .1, .13)],
-    gagne: [.5, () => [392, 494, 587, 784, 988].forEach((f, i) => { ton('triangle', f, f, .24, .7, i * .13); ton('sawtooth', f / 2, f / 2, .05, .5, i * .13); })],
-    perdu: [.5, () => [294, 277, 262, 196].forEach((f, i) => { ton('triangle', f, f * .97, .25, .7, i * .24); ton('sawtooth', f / 2, f / 2.1, .07, .7, i * .24); })],
+    // Une magie par famille, quand la carte claque sur la table
+    fassaut: [.2, loin(() => pris('brasier', 1))],
+    fsort: [.2, loin(() => pris('maudit', .9))],
+    fgarde: [.2, loin(() => pris('souffle', .8, .8))],
+    ftroupe: [.2, loin(() => pris('peau', 1.9))],
+    fpoison: [.2, loin(() => pris('necro', .75, .85))],
+    tuile: [.03, () => pris(un('tuile', 3), .6)],
+    sceau: [.3, loin(() => pris('sombre', 1))],
+    rayon: [.25, loin(() => pris('jet', .9))],
+    tourbillon: [.25, loin(() => pris('passe', .9))],
+    etincelles: [.12, () => { pris('feu', .5, 1.2); pris('brindille', .3, 1.6, .04); }],
+    impact: [.12, loin(() => { pris('choc', .7); ton('sine', 120, 38, .45, .3); })],
+    runes: [.6, loin(() => pris('grave', .9))],
+    pics: [.15, loin(() => { pris('givre', .8); for (let i = 0; i < 5; i++) souffle(H(1800, 3200), .14, .03, i * .04); })],
+    bulles: [.15, () => pris('marmite', .8)],
+    dome: [.15, loin(() => pris('souffle', .9, .9))],
+    confettis: [.2, () => pris('petard', .9)],
+    comete: [.09, () => pris('boule', .5, 1.1)],
+    canon: [.2, loin(() => { pris('canon', 1.2); ton('sine', 95, 30, .5, .5); })],
+    tambour: [.1, loin(() => pris('peaux', 1.7))],
+    balai: [.2, () => { pris('balai1', .8); pris('balai2', .8, 1, .3); }],
+    bourrasque: [.2, () => pris('rafale', 1)],
+    miroir: [.2, loin(() => pris('sombre2', .8))],
+    croa: [.2, loin(() => { pris('croa', .9); pris('croa', .7, .9, .5); })],
+    sous: [.12, () => pris('sous', .7)],
+    ronces: [.12, () => pris('brindille', .9, .85)],
+    poing: [.12, () => { pris('poing', 1.2); ton('sine', 120, 34, .5, .3); }],
+    bravo: [.05, () => pris('main', .8)],
+    rireS: [.3, loin(() => pris('rireS', 1))],
+    rireB: [.3, () => pris('rireB', 1)],
+    lancer: [.08, () => pris('vole', .9, 1.15)],
+    plante: [.05, () => { pris('lame', 1); pris('toc', .6, .8); }],
+    envol: [.15, () => pris('vole', .9, .75)],
+    pose: [.05, () => pris(un('bois', 4), .8)],
+    choix: [.05, () => pris('toc', .6)],
+    survol: [.06, () => { tourP = (tourP + 1 + Math.floor(Math.random() * 2)) % 3; pris('prend' + (tourP + 1), .36); }],
+    enseigne: [.3, () => { pris('poing', .8, .8); pris('chaine', .8); }], // les chaînes se tendent, le bois claque
+    claque: [.06, () => { pris('pose', 1.1); ton('sine', 140, 42, .5, .2); souffle(380, .35, .14, 0, 'lowpass'); }],
+    glisse: [.08, () => pris('pierre', .6, 1.2)],
+    prise: [.05, () => { pris(un('bois', 4), 1.2, .8); pris(un('tuile', 3), .7, .9, .05); }],
+    bloque: [.1, () => { pris('ecu', 1); pris('bois2', .8, .7); }],
+    pioche: [.08, () => { pris('prend2', .7); }],
+    tourne: [.08, () => pris('tourne', .9)],
+    melange: [.3, () => pris('bat', .9)],
+    range: [.05, () => pris('tape', .8)],
+    carte: [.05, () => pris('prend1', .9)],
+    magie: [.15, loin(() => pris('maudit2', .8))],
+    ennemi: [.3, loin(() => pris('necro', 1))],
+    pus: [.08, () => pris('marmite', .8, .75)],
+    glace: [.1, () => { pris('givre', .6, 1.12); for (let i = 0; i < 4; i++) souffle(H(1500, 3000), .2, .025, i * .05); }],
+    pouf: [.06, () => { pris('vole', .7, .6); souffle(420, .8, .3, 0, 'lowpass'); }],
+    crepite: [.12, () => pris('brindille', .55, 1.7)],
+    foudre: [.15, loin(() => { pris('orage', 1.1); ton('sine', 70, 32, .35, .9, .04); })],
+    boum: [.1, () => { pris('canon', .8, .85); pris('feu', .8); ton('sine', 110, 30, .5, .5); }],
+    seisme: [.1, () => pris('terre', 1)],
+    mur: [.05, () => { pris('pierre', .9); pris('poing', .6, .8); }],
+    echec: [.2, loin(() => { pris('peau', .8); pris('cor', .4, .75); })],
+    non: [.15, () => { pris('bois2', .5, .6); pris('bois2', .4, .55, .1); }],
+    gagne: [.5, loin(() => { pris('fanfare', .9); pris('peau', .7); })],
+    trouve: [.5, loin(() => pris('cor', .7))],
+    perdu: [.5, loin(() => { pris('peau', 1, .8); pris('cor', .7, .7, .1); pris('cor', .7, .56, 1.3); pris('peau', 1, .7, 1.3); })],
   };
-  return { lance, get ac() { return ac; }, noms: Object.keys(S), jouer(n) { if (!ac || muet) return; const s = S[n], t = ac.currentTime; if (t - (dernier[n] || -9) < s[0]) return; dernier[n] = t; s[1](); },
+  return { lance, charge, get ac() { return ac; }, noms: Object.keys(S), jouer(n) { if (!ac || muet) return; const s = S[n], t = ac.currentTime; if (t - (dernier[n] || -9) < s[0]) return; dernier[n] = t; s[1](); },
     get muet() { return muet; }, set muet(v) { muet = v; } };
 })();

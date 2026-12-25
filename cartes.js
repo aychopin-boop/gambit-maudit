@@ -1,4 +1,4 @@
-// Les cartes : papier vieilli, filets à l'encre, numéro d'arcane, illustration gravée (illustrations.js), titre et règle.
+// Les cartes : papier vieilli, filets à l'encre, picto de la famille, illustration gravée (illustrations.js), titre et règle.
 // Le même dessin sert dans la main (deux couches HTML, pour le relief au survol) et sur la table (texture 3D).
 const Cartes = (() => {
 const L = 512, H = 744, { CARTES, RELIQUES } = Core, I = Illustrations, ENCRE = I.ENCRE;
@@ -9,8 +9,15 @@ const DE = { rouleau: 'assaut', elan: 'assaut', piege: 'assaut', seisme: 'assaut
   foudre: 'assaut', catapulte: 'assaut', duel: 'assaut', grappin: 'assaut', bombe: 'assaut', oubli: 'sort', metamorphose: 'sort', crapaud: 'sort', portail: 'sort', confusion: 'sort', perroquet: 'sort', palissade: 'garde', armure: 'garde', cafe: 'garde', verglas: 'garde', gouffre: 'poison', ronces: 'poison', nuage: 'poison',
   renfort: 'troupe', adoubement: 'troupe', mercenaire: 'troupe', donne: 'troupe', gourde: 'troupe', dime: 'troupe', sabotage: 'troupe', rappel: 'troupe' };
 const MENU = { mNouvelle: { nom: 'Nouvelle partie', texte: 'Compose ton paquet et défie les quatre rois.', f: 'troupe' }, mReprendre: { nom: 'Reprendre', texte: 'Retourne t’asseoir là où tu t’es arrêté.', f: 'relique' }, mRapide: { nom: 'Partie rapide', texte: 'Un inconnu de ton niveau, en ligne.', f: 'assaut' }, mDeux: { nom: 'Face à face', texte: 'À deux sur le même écran.', f: 'garde' }, mAmi: { nom: 'Inviter un ami', texte: 'Donne-lui ton code, en ligne.', f: 'sort' } };
-const genre = k => DE[k] || (MENU[k] || {}).f || 'relique', fam = k => FAM[genre(k)], numero = Object.keys(DE);
-const romain = n => [[50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']].reduce((s, [v, l]) => { while (n >= v) { s += l; n -= v; } return s; }, '');
+const genre = k => DE[k] || (MENU[k] || {}).f || 'relique', fam = k => FAM[genre(k)];
+// Picto de la famille, sur un médaillon à sa couleur : épées, œil, bouclier, pion, crâne. Repère centré, de -30 à 30
+const CLAIR = '#fff1cc', PICTO = {
+  assaut: o => { for (const s of [1, -1]) o.a(0, 0, 1, s * .78, q => q.f('M-5.5 10V-24L0 -33L5.5 -24V10Z', CLAIR, 3, 0).f('M-14 9H14V16H-14Z', CLAIR, 3, 0).f('M-4 16H4V29H-4Z', CLAIR, 3, 0)); },
+  sort: o => o.f('M-32 3C-18 -18 18 -18 32 3C18 23 -18 23 -32 3Z', CLAIR, 3, 0).f(I.cer(0, 3, 10.5), ENCRE, 0, 0).f(I.astre(0, 3, 7.5, .36, 4), CLAIR, 0, 0).t('M0 -20V-30M-17 -16L-23 -25M17 -16L23 -25', 5, CLAIR),
+  garde: o => o.f('M0 -31C9 -24 18 -22 27 -22C28 4 20 22 0 33C-20 22 -28 4 -27 -22C-18 -22 -9 -24 0 -31Z', CLAIR, 3, 0).f('M0 -21C6 -17 12 -15 18 -14C18 4 13 15 0 23Z', FAM.garde.c, 0, 0),
+  troupe: o => o.f('M-23 29V21C-13 16 -8 6 -7 -5H7C8 6 13 16 23 21V29Z', CLAIR, 3, 0).f('M-13 -10H13V-3H-13Z', CLAIR, 3, 0).f(I.cer(0, -20, 12), CLAIR, 3, 0),
+  poison: o => o.f('M-14 29V18C-24 14 -28 6 -28 -5C-28 -21 -16 -31 0 -31C16 -31 28 -21 28 -5C28 6 24 14 14 18V29Z', CLAIR, 3, 0).f(I.cer(-11, -4, 7.5) + I.cer(11, -4, 7.5) + 'M0 6L4 13H-4Z', ENCRE, 0, 0).t('M-5 21V28M5 21V28', 3) };
+const medaille = (g, f, x, y, k) => { g.save(); g.translate(x, y); g.scale(k, k); const o = I.outil(g); o.f(I.cer(0, 0, 47), '#f6e6bd', 5, 0).f(I.cer(0, 0, 40), FAM[f].c, 3, 8); PICTO[f](o); g.restore(); };
 const toile = (w = L, h = H) => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d', { willReadFrequently: true }); return c; }; // gardée en mémoire centrale : la relire depuis la carte graphique figeait le jeu
 const coins = (x, y, w, h, k) => `M${x + k} ${y}H${x + w - k}L${x + w} ${y + k}V${y + h - k}L${x + w - k} ${y + h}H${x + k}L${x} ${y + h - k}V${y + k}Z`;
 const CX = 256, CY = 252, VUE = [42, 58, 428, 386]; // fenêtre de l'illustration
@@ -30,10 +37,10 @@ function dessine(k, prix, fond = true, sujet = true) {
     g.save(); g.clip(new Path2D(coins(2, 2, L - 4, H - 4, 22))); g.drawImage(vieux(), 0, 0); g.restore(); o.t(coins(4, 4, L - 8, H - 8, 21), 5).t(coins(19, 19, L - 38, H - 38, 14), 11, F.c).t(coins(13, 13, L - 26, H - 26, 17), 2).t(coins(26, 26, L - 52, H - 52, 11), 2.5);
     g.save(); g.beginPath(); g.rect(...VUE); g.clip(); scene(() => I.FONDS[genre(k)](o)); const v = g.createRadialGradient(CX, CY, 130, CX, CY, 320); v.addColorStop(0, '#2b171000'); v.addColorStop(1, '#2b171080'); g.fillStyle = v; g.fillRect(...VUE); g.restore(); o.t(`M${VUE[0]} ${VUE[1]}h${VUE[2]}v${VUE[3]}h${-VUE[2]}Z`, 5);
   }
-  if (sujet) { g.save(); g.beginPath(); g.rect(VUE[0] + 3, VUE[1] - 16, VUE[2] - 6, VUE[3] + 12); g.clip(); scene(() => { g.scale(.94, .94); g.translate(0, 8); I.D[k](o); }); g.restore(); }
+  if (sujet) { g.save(); g.beginPath(); g.rect(VUE[0] + 3, VUE[1] - 16, VUE[2] - 6, VUE[3] + 12); g.clip(); scene(() => { g.scale(.94, .94); g.translate(0, 8); I.D[k](o); }); g.restore(); if (carte) medaille(g, genre(k), CX, 54, 1); }
   if (fond) {
-    // Numéro d'arcane, en haut
-    o.f('M196 36H316L330 54L316 74H196L182 54Z', '#f6e6bd', 4, 0); g.fillStyle = ENCRE; g.font = '800 34px Grenze, Georgia, serif'; if (carte) g.fillText(romain(numero.indexOf(k) + 1), CX, 57); else o.f(I.astre(CX, 55, 14), F.c, 0, 0).f(I.astre(CX - 34, 55, 8), F.c, 0, 0).f(I.astre(CX + 34, 55, 8), F.c, 0, 0);
+    // Trois étoiles en haut des reliques et du menu ; les cartes ont leur médaillon, posé avec le sujet pour rester devant lui
+    if (!carte) o.f('M196 36H316L330 54L316 74H196L182 54Z', '#f6e6bd', 4, 0).f(I.astre(CX, 55, 14), F.c, 0, 0).f(I.astre(CX - 34, 55, 8), F.c, 0, 0).f(I.astre(CX + 34, 55, 8), F.c, 0, 0);
     // Titre sur une banderole
     for (const s of [1, -1]) { g.save(); g.translate(CX, 0); g.scale(s, 1); o.f('M190 440H240L226 466L240 494H190Z', F.c, 4, 0); g.restore(); } o.f('M44 426C160 414 352 414 468 426V486C352 474 160 474 44 486Z', '#fbeecb', 5, 8);
     let s = 57; do g.font = `800 ${--s}px Grenze, Georgia, serif`; while (g.measureText(D.nom).width > 392); g.fillStyle = ENCRE; g.fillText(D.nom, CX, 451);
@@ -57,6 +64,7 @@ const tex = c => { const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGB
 return { FAM, DE, MENU, fam, peint, L, H, aPreparer: () => [...[0, 1, 2, 3, 4, 5, 6].map(p => p + '/prix'), ...[...Object.keys(CARTES), ...Object.keys(RELIQUES)].flatMap(k => [k + '/fond', k + '/fig'])], prepare,
   garde(l) { for (const k in textures) if (k !== 'dos' && !l.includes(k)) { textures[k].dispose(); delete textures[k]; } }, a: k => !!textures[k],
   html(k, prix) { const p = prix ?? (CARTES[k] || {}).prix, im = (c, s) => `<img class="${c}" src="${url(s)}" alt="" draggable="false" decoding="sync">`; return `<span class="corps">${im('fond', k + '/fond')}${p == null ? '' : im('prix', p + '/prix')}${im('fig', k + '/fig')}<i class="reflet"></i></span>`; },
+  picto(f) { const c = toile(96, 96); medaille(c.getContext('2d'), f, 48, 48, .98); return c.toDataURL(); },
   planche: k => dessine(k, (CARTES[k] || {}).prix), icone(k) { const c = toile(160, 160), g = c.getContext('2d'); g.translate(80, 80); g.scale(.4, .4); I.D[k](I.outil(g)); return c.toDataURL(); },
   texture(k) { return textures[k] || (textures[k] = tex(k === 'dos' ? dos() : dessine(k, (CARTES[k] || {}).prix))); },
   incline(el) { // la carte penche vers la souris et accroche la lumière

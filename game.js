@@ -337,10 +337,10 @@ const marque = (i, g, c) => { const m = new THREE.Mesh(g, matMarque(c)); m.posit
 const efface = () => { while (marques.length) scene.remove(marques.pop()); };
 const montreCibles = (l, rangee) => { for (const i of l) if (rangee) for (let x = 0; x < 8; x++) marque((i & 56) + x, gCadre, '#ffcf4a'); else marque(i, gCadre, '#ffcf4a'); };
 function marquer() {
-  menace = !!E && Core.menaces(E, cote).length > 0; vises = E && !verrou && !carte && choisie >= 0 ? Core.legauxDe(E, choisie) : []; tient(); $('ombre').classList.toggle('danger', !verrou && menace); efface(); if (!E || verrou) return;
+  menace = !!E && Core.menaces(E, cote).length > 0; vises = E && !verrou && !carte && choisie >= 0 ? Core.legauxDe(E, choisie).filter(m => !etapeT() || m.d === etapeT().coup[1]) : []; vers(); tient(); $('ombre').classList.toggle('danger', !verrou && menace); efface(); if (!E || verrou) return;
   if (carte) { if (carte.C.rangee) { if (survol >= 0) montreCibles([survol], 1); } else { montreCibles(carte.permis); carte.cibles.forEach(i => marque(i, gCadre, '#ffffff')); } return; }
   for (const i of Core.menaces(E, cote)) marque(i, gCadre, '#ff5a3c');
-  if (choisie >= 0) { marque(choisie, gCadre, '#ffffff'); for (const m of vises) { const prend = E.b[m.d] || m.k === 'ep', c = prend ? '#ffcf4a' : '#7fd98a'; marque(m.d, prend ? gCadre : gPoint, c); } }
+  if (choisie < 0 && fleche.i >= 0) marque(fleche.i, gCadre, '#ffcf4a'); if (choisie >= 0) { marque(choisie, gCadre, '#ffffff'); for (const m of vises) { const prend = E.b[m.d] || m.k === 'ep', c = prend ? '#ffcf4a' : '#7fd98a'; marque(m.d, prend ? gCadre : gPoint, c); } }
 }
 let vises = [], sort = '';
 function tient() { const t = $('tenue'); t.classList.toggle('cache', !carte); if (carte && t.k !== carte.i + '/' + E.n) { t.k = carte.i + '/' + E.n; t.innerHTML = ''; t.append(boutonCarte(E.j[cote].main[carte.i], Core.prix(E, cote, E.j[cote].main[carte.i]), annule)); } if (!carte) t.k = ''; } // la carte choisie attend dans le coin, hors du plateau
@@ -363,15 +363,15 @@ const GEMMES = [['#e0283c', [[7, 2], [17, 2], [23, 9], [12, 26], [1, 9]]], ['#ff
   return [svg(0, `<polygon points="${pt(p)}" fill="#140b0a" opacity=".62"/>`), svg(1, `<polygon points="${pt(p)}" fill="${c}" stroke="#1a0c12" stroke-width="2.4" stroke-linejoin="round"/>` + facettes.map(([a, l]) => poly(a, mix(l, l > 0 ? .5 : .55))).join('') + poly(pt(t), mix(1, .16)) + poly(pt([t[0], t[1], t[n - 1]]), mix(1, .62)))];
 });
 const gemmes = (el, n) => { const av = el.n; if (av === n) return; el.n = n; el.innerHTML = GEMMES.map((g, i) => g[+(i < n)](av == null ? '' : i >= av && i < n ? 'neuve' : i < av && i >= n ? 'brisee' : '')).join(''); el.setAttribute('role', 'img'); el.setAttribute('aria-label', n + ' énergie'); };
-function dire(t, s) { $('dire').classList.toggle('cache', !t); $('dire').innerHTML = t ? t + (s ? `<small>${s}</small>` : '') : ''; }
+function dire(t, s) { if (mode === 'tuto') t = ''; $('dire').classList.toggle('cache', !t); $('dire').innerHTML = t ? t + (s ? `<small>${s}</small>` : '') : ''; }
 function affiche() {
   const J = E.j[cote], A = E.j[1 - cote], n = J.main.length; gemmes(document.querySelector('#moi .force'), J.energie); gemmes(document.querySelector('#adv .force'), A.energie);
   $('tas').innerHTML = `Tour ${Math.max(1, E.n)}<br>Pioche ${J.pioche.length}`;
   if (carte == null && nMain > n) nMain = n; $('main').innerHTML = ''; J.main.forEach((k, i) => {
-    const b = boutonCarte(k, Core.prix(E, cote, k), () => prendCarte(i)), a = i - (n - 1) / 2, ok = !verrou && E.tour === cote && Core.jouable(E, cote, k); b.classList.add(ok ? 'prete' : 'attend'); if (E.tour === cote && !Core.jouable(E, cote, k)) b.classList.add('cher'); if (carte && carte.i === i) b.classList.add('prise'); if (i >= nMain) b.classList.add('neuve');
+    const b = boutonCarte(k, Core.prix(E, cote, k), () => prendCarte(i)), a = i - (n - 1) / 2, ok = !verrou && E.tour === cote && Core.jouable(E, cote, k) && (mode !== 'tuto' || montree(k)); if (mode === 'tuto' && !verrou && montree(k)) b.classList.add('guide'); b.classList.add(ok ? 'prete' : 'attend'); if (E.tour === cote && !Core.jouable(E, cote, k)) b.classList.add('cher'); if (carte && carte.i === i) b.classList.add('prise'); if (i >= nMain) b.classList.add('neuve');
     b.style.setProperty('--r', a * 3.4 + 'deg'); b.style.setProperty('--y', a * a * 3 + 'px'); b.style.setProperty('--d', i * -.7 + 's'); $('main').append(b);
   });
-  nMain = n; $('reliques').innerHTML = J.reliques.map(r => `<img src="${IMG[r]}" data-r="${r}" alt="${RELIQUES[r].nom}">`).join('');
+  explique(); nMain = n; $('reliques').innerHTML = J.reliques.map(r => `<img src="${IMG[r]}" data-r="${r}" alt="${RELIQUES[r].nom}">`).join('');
   $('reliques').querySelectorAll('img').forEach(m => { m.onpointerenter = e => bulle(e, RELIQUES[m.dataset.r].nom, RELIQUES[m.dataset.r].texte); m.onpointerleave = () => bulle(); });
   const bloque = !verrou && !Core.legaux(E).length; $('passe').classList.toggle('cache', !bloque); if (bloque) $('passe').textContent = Core.echec(E, cote) ? 'Coucher mon roi' : 'Passer le tour';
   $('main').classList.toggle('cachee', mode === 'local' && vuPar !== cote); if (verrou) dire(E.fin == null && E.tour !== cote && mode !== 'local' ? (E.duo ? PERSOS[1 - cote] : ROIS[E.roi].nom) + ' réfléchit…' : '');
@@ -392,7 +392,7 @@ function execute(a) {
   if (a.k !== 'passe' || Core.legaux(E).length) return false; if (Core.echec(E, E.tour)) Core.mat(E); else E.coups = 0; return true;
 }
 const empreinte = () => { const s = JSON.stringify([E.b, E.sol, E.j, E.graine, E.tour, E.n]); let h = 7; for (let i = 0; i < s.length; i++) h = Math.imul(h, 31) + s.charCodeAt(i) | 0; return h; };
-const fais = a => { if (mode === 'ligne') Salon.envoie({ t: 'a', a, e: empreinte() }); return agis(() => execute(a)); };
+const fais = a => { if (mode === 'tuto') pasT++; if (mode === 'ligne') Salon.envoie({ t: 'a', a, e: empreinte() }); return agis(() => execute(a)); };
 async function agis(f) { const P = E; verrou = true; choisie = -1; carte = null; efface(); bulle(); f(); affiche(); await raconte(); if (E === P) await suite(); }
 async function suite() {
   const P = E;
@@ -403,7 +403,8 @@ async function suite() {
     if (mode === 'local' && vuPar !== E.tour) { await attend(vuPar < 0 ? .1 : .7); if (E !== P) return; await rideau(E.tour); if (E !== P) return; }
     if (E.tour === cote) { verrou = false; affiche(); marquer(); if (Core.menaces(E, cote).length) Sons.jouer('echec'); return; }
     if (sort || Core.echec(E, E.tour)) { if (E.n !== crie) annonce('Échec !'); crie = E.n; } affiche(); let coup;
-    if (mode === 'ligne') { const m = await Salon.recoit(); if (E !== P || !m) return; if (m.e !== empreinte() || !m.a || !execute(m.a)) { Salon.ferme(); return coupure('Les deux échiquiers ne sont plus d’accord.'); } coup = m.a.k === 'coup'; }
+    if (mode === 'tuto') { await attend(1); if (E !== P) return; execute(REPLIQUES.shift() || { k: 'passe' }); }
+    else if (mode === 'ligne') { const m = await Salon.recoit(); if (E !== P || !m) return; if (m.e !== empreinte() || !m.a || !execute(m.a)) { Salon.ferme(); return coupure('Les deux échiquiers ne sont plus d’accord.'); } coup = m.a.k === 'coup'; }
     else { const [r] = await Promise.all([pense(), attend(.55)]); if (E !== P) return; coup = !!r.coup; if (r.coup) Core.jouerCoup(E, r.coup); else if (r.carte != null) { if (!Core.jouerCarte(E, r.carte, r.cibles)) E.coups = 0; } else if (Core.echec(E, E.tour)) Core.mat(E); else E.coups = 0; }
     affiche(); await raconte(); if (E === P && coup && E.fin == null && Core.menaces(E, cote).length) annonce('Échec !');
   }
@@ -413,7 +414,7 @@ let mode = 'solo', vuPar = -1, partie = null;
 const rideau = c => new Promise(ok => { const r = $('rideau'); r.querySelector('img').src = IMG['p' + c]; r.querySelector('h2').textContent = 'Au tour du ' + PERSOS[c].slice(3); r.classList.remove('cache'); void r.offsetWidth; r.classList.add('va'); $('pret').focus({ preventScroll: true });
   const P = E, moment = Date.now(); $('pret').onclick = () => { if (Date.now() - moment < 350) return; if (E !== P) return fermeRideau(); nMain = 0; vuPar = c; tourne(c); affiche(); fermeRideau(); Sons.jouer('carte'); ok(); }; });
 const fermeRideau = () => { $('rideau').classList.remove('va'); setTimeout(() => { if (!$('rideau').classList.contains('va')) $('rideau').classList.add('cache'); }, 300); };
-function enTete() { const R = ROIS[E.roi], q = s => document.querySelector('#adv ' + s); q('img').src = E.duo ? IMG['p' + (1 - cote)] : IMG['roi' + E.roi + (noir ? 'b' : '')]; q('h2').textContent = E.duo ? PERSOS[1 - cote] : R.nom; q('p').textContent = E.duo ? (mode === 'robot' ? 'Robot, niveau ' + cAdv + '.' : mode === 'ligne' ? (partie.classe ? 'Joueur, niveau ' + cAdv + '.' : 'Ton ami, de l’autre côté de la table.') : 'Il attend son tour.') : R.regle; }
+function enTete() { const R = ROIS[E.roi], q = s => document.querySelector('#adv ' + s); if (mode === 'tuto') { q('img').src = IMG.p0; q('h2').textContent = PERSOS[0]; q('p').textContent = 'Il t’apprend à tricher.'; return; } q('img').src = E.duo ? IMG['p' + (1 - cote)] : IMG['roi' + E.roi + (noir ? 'b' : '')]; q('h2').textContent = E.duo ? PERSOS[1 - cote] : R.nom; q('p').textContent = E.duo ? (mode === 'robot' ? 'Robot, niveau ' + cAdv + '.' : mode === 'ligne' ? (partie.classe ? 'Joueur, niveau ' + cAdv + '.' : 'Ton ami, de l’autre côté de la table.') : 'Il attend son tour.') : R.regle; }
 function lanceDuo(p) { p = { ...p, compte: 0 }; gain = ''; // p = { mode, decks, graine, noir, cote }
   partie = p; mode = p.mode; noir = p.noir; vuPar = -1; const qui = noir ? 1 : 0; installe(Core.nouveau({ deck: p.decks[0], duo: p.decks[1], graine: p.graine, noir, niv: p.niv }), mode === 'local' ? qui : p.cote, mode === 'local' ? PERSOS[qui] : PERSOS[1 - p.cote], mode === 'local' ? 'Il a les blancs et commence' : qui === p.cote ? 'Tu as les blancs : à toi de commencer' : 'Tu as les noirs : il commence');
 }
@@ -457,13 +458,13 @@ function contreRobot(d) { cAdv = niveau.c; const c = Math.random() < .5 ? 0 : 1,
 $('rapide').onclick = () => { Sons.lance(); atelier({ cle: CLE_P, titre: 'Ton paquet', bouton: 'Chercher un adversaire', suite: cherche }); };
 $('quitteS').onclick = () => { tourS++; Salon.ferme(); $('salon').classList.add('cache'); accueil(); };
 function prendCarte(i) {
-  if (verrou) return; if (carte && carte.i === i) return annule(); const k = E.j[cote].main[i], C = CARTES[k];
+  if (verrou) return; if (carte && carte.i === i) return annule(); const k = E.j[cote].main[i], C = CARTES[k]; if (mode === 'tuto' && etapeT().carte !== k) return Sons.jouer('non');
   if (!Core.jouable(E, cote, k)) { Sons.jouer('non'); annule(); return dire(E.j[cote].energie < Core.prix(E, cote, k) ? 'Pas assez d’énergie' : CARTES[k].refus || 'Aucune cible pour cette carte'); }
-  choisie = -1; const rc = $('main').children[i].getBoundingClientRect(); depart = (rc.left + rc.width / 2) / innerWidth * 2 - 1; if (!C.n) return fais({ k: 'carte', i, cibles: [] }); Sons.jouer('carte'); carte = { i, C, cibles: [], permis: C.cibles(E, cote, []) }; affiche(); marquer();
+  choisie = -1; const rc = $('main').children[i].getBoundingClientRect(); depart = (rc.left + rc.width / 2) / innerWidth * 2 - 1; if (!C.n) return fais({ k: 'carte', i, cibles: [] }); Sons.jouer('carte'); carte = { i, C, cibles: [], permis: mode === 'tuto' ? etapeT().cibles : C.cibles(E, cote, []) }; affiche(); marquer();
 }
 function annule() { carte = null; choisie = -1; affiche(); marquer(); }
 function clicCase(i) {
-  if (verrou || !E) return;
+  if (verrou || !E) return; if (mode === 'tuto' && !carte && (!etapeT().coup || !etapeT().coup.includes(i))) return Sons.jouer('non');
   if (carte) {
     if (i < 0 || !carte.permis.includes(i)) return Sons.jouer('non'); carte.cibles.push(i); const { i: n, C, cibles } = carte;
     if (cibles.length === C.n) return fais({ k: 'carte', i: n, cibles }); carte.permis = C.cibles(E, cote, cibles); Sons.jouer('choix'); affiche(); return marquer();
@@ -481,6 +482,40 @@ function installe(partieNeuve, bas, titre, sousTitre) { // pose une partie toute
   $('accueil').classList.add('cache'); $('choix').classList.add('cache'); $('jeu').classList.remove('cache'); $('menu').classList.remove('cache'); affiche(); annonce(titre, sousTitre);
   for (const v of vues.values()) { const d = v.i * .006; v.g.position.y = 6; anime(.55 + d * 2, u => { const w = Math.max(0, (u - d) / (1 - d)); v.g.position.y = (1 - w * w) * 6; }); } magie.embrase(1); attend(.5).then(() => { magie.sceau(0, 0, '#ffcf4a', 9, 1.8); magie.onde(0, 0, '#ffcf4a', 6, .8); secousse = .25; }); Sons.jouer('seisme'); const P = E; attend(1.2).then(() => { if (E === P) suite(); }); dresse();
 }
+// --- Tutoriel : une vraie partie de deux tours, position et mains préparées. `LECON` : ce que dit le Sorcier, et la seule action permise ; sans action, un bouton « Suite »
+const CLE_T = 'gambit-tuto', LECON = [
+  { t: 'Bienvenue à ma table', d: 'Tu connais les échecs ? Ici, rien ne change : mêmes pièces, même but, mettre le roi adverse échec et mat. Sauf qu’on a le droit de tricher.' },
+  { t: 'Tes cartes', d: 'Voici tes tricheries. Le chiffre sur la carte est son prix.', montre: '#main' },
+  { t: 'Ton énergie', d: 'Ces gemmes paient tes cartes. Tu en gagnes une par tour. Ce que tu ne dépenses pas reste, jusqu’à six.', montre: '#moi .force' },
+  { t: 'Joue une carte', d: 'Son cavalier garde le roi, et un pion garde le cavalier. Clique sur <b>Coup de froid</b>.', carte: 'gel', cibles: [54], puis: 'Maintenant, clique sur le pion fléché. Gelé, il ne pourra plus rien reprendre.' },
+  { t: 'Puis joue un coup', d: 'Tu peux jouer autant de cartes que tu peux en payer. C’est ton coup d’échecs qui termine ton tour. Choisis ton fou.', coup: [38, 45], puis: 'Prends le cavalier : personne ne peut te punir.' },
+  { t: 'Lui aussi triche', d: 'Il a gelé ton fou et mangé un pion. Mais un nouveau tour te donne une gemme et une carte : tu viens de piocher <b>Élan</b>.', montre: 'elan' },
+  { t: 'Il te manque une gemme', d: 'Élan coûte 3 et tu n’as que 2. Bois ta <b>Gourde</b> : elle est gratuite et donne 1 énergie.', carte: 'gourde' },
+  { t: 'Enchaîne les cartes', d: 'Voilà, tu as 3 gemmes. Joue <b>Élan</b> : deux coups dans le même tour.', carte: 'elan' },
+  { t: 'Premier coup', d: 'Son roi n’a plus de gardien. Amène ta dame.', coup: [3, 39], puis: 'Pose-la ici, face au roi.' },
+  { t: 'Deuxième coup', d: 'Il n’a pas eu le temps de répondre. Reprends ta dame et finis-le.', coup: [39, 55], puis: 'Ton autre fou la protège : c’est échec et mat !' },
+];
+let pasT = 0, REPLIQUES = []; const etapeT = () => mode === 'tuto' ? LECON[pasT] || {} : null, montree = k => { const L = etapeT(); return L.montre === '#main' || L.montre === k || L.carte === k; };
+function explique() { // la bulle du Sorcier ; elle se tait pendant les animations
+  const L = etapeT(), b = $('lecon'), la = !!L && !!L.t && !verrou; b.classList.toggle('cache', !la); $('jeu').classList.toggle('tuto', !!L); document.querySelector('#moi .force').classList.toggle('guide', la && L.montre === '#moi .force'); if (!la) return;
+  b.querySelector('h3').textContent = L.t; b.querySelector('p').innerHTML = (L.puis && (carte || choisie >= 0) ? L.puis : L.d).replace(/ ([:?!])/g, '\u00a0$1'); b.querySelector('#pas').innerHTML = LECON.map((_, i) => `<i class="${i <= pasT ? 'fait' : ''}"></i>`).join(''); $('suiteT').classList.toggle('cache', !!(L.carte || L.coup));
+}
+$('suiteT').onclick = () => { if (verrou || !etapeT() || etapeT().carte || etapeT().coup) return; pasT++; Sons.jouer('carte'); affiche(); marquer(); };
+const fleche = new THREE.Mesh(new THREE.ConeGeometry(.2, .46, 4).rotateX(Math.PI), matMarque('#ffcf4a')); fleche.visible = false; fleche.i = -1; scene.add(fleche);
+function vers() { const L = etapeT(); fleche.i = !L || verrou || !E ? -1 : carte ? L.cibles[0] : L.coup ? L.coup[+(choisie >= 0)] : -1; }
+async function tutoriel() {
+  Sons.lance(); await pret; const mien = ['gel', 'gourde', 'recrue'], pioche = ['recrue', 'bouclier', 'brocante', 'mur', 'bouclier', 'elan'], sien = ['rouleau', 'rouleau', 'elan', 'elan'];
+  if (battues < 1) { voile('Le Sorcier s’installe…', .2); await Promise.all([...new Set([...mien, ...pioche, ...sien])].flatMap(k => [k + '/fond', k + '/fig', CARTES[k].prix + '/prix']).map(Cartes.prepare)); }
+  const e = Core.nouveau({ graine: 7 }), pose = (l, c) => l.split(' ').forEach(s => { const i = s.charCodeAt(1) - 97 + (s[2] - 1) * 8; e.b[i] = { id: ++e.ids, t: s[0], c, m: 1 }; }); e.b.fill(null);
+  pose('Rg1 Dd1 Ta1 Tf1 Fd3 Fg5 Pa2 Pb2 Pc3 Pf2 Pg2 Ph2', 0); pose('Rg8 Db7 Ta8 Tf8 Fd7 Cf6 Pa7 Pd6 Pe5 Pf7 Pg7 Ph7', 1);
+  Object.assign(e.j[0], { energie: 3, main: mien, pioche }); Object.assign(e.j[1], { energie: 2, main: ['gel'], pioche: sien });
+  mode = 'tuto'; noir = false; pasT = 0; REPLIQUES = [{ k: 'carte', i: 0, cibles: [45] }, { k: 'coup', a: 49, d: 9 }]; installe(e, 0, 'La leçon du Sorcier', 'Deux minutes, et tu sais tricher');
+}
+function finTuto() {
+  ecris(CLE_T, 1); Sons.jouer('gagne'); confettis(0, 4, 0, 160, 6); magie.gerbe(0, 3, 0, 60, '#ffd45c', 6, 3, .6); const P = E, neuf = !lis(CLE);
+  attend(1.9).then(() => { if (E === P) offre('Tu sais tricher', 'Avant une partie, tu composes un paquet de 12 cartes. Pour débuter, garde le paquet conseillé : il est déjà prêt. Pense aussi à lire tes cartes à chaque tour, avant de bouger une pièce.', [], null, [...(neuf ? [['Affronter le premier roi', nouvelle]] : []), ['Refaire la leçon', tutoriel, 1], ['Menu', () => $('menu').onclick(), 1]]); });
+}
+$('tuto').onclick = tutoriel;
 const tire = (l, n) => l.map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).slice(0, n).map(x => x[1]);
 const offreMenu = (...a) => offre(...a);
 function offre(titre, texte, l, prendre, boutons) {
@@ -510,6 +545,7 @@ $('conseil').onclick = () => { paquet = Core.DEPART.slice(); Sons.jouer('carte')
 $('retour').onclick = () => { $('paquet').classList.add('cache'); bulle(); $('menu').onclick(); };
 const nouvelle = () => atelier();
 function finDuel() {
+  if (mode === 'tuto') return finTuto();
   const P = E, offre = (...a) => attend(1.6).then(() => { if (E === P) offreMenu(...a); });
   dire(''); if (E.duo) { const gagne = mode === 'local' || E.fin === cote; score(E.fin === cote ? 1 : 0); Sons.jouer(gagne ? 'gagne' : 'perdu'); if (gagne) { confettis(0, 4, 0, 160, 6); magie.gerbe(0, 3, 0, 60, '#ffd45c', 6, 3, .6); }
     const l = [['Revanche', () => { if (mode === 'local') return lanceDuo({ ...partie, graine: alea(), noir: !partie.noir }); if (mode === 'robot') return contreRobot(partie.decks[cote]); encore[hote ? 0 : 1] = true; Salon.envoie({ t: 'encore' }); if (hote && encore[1]) return debute(); $('suites').querySelector('button').remove(); document.querySelector('#choix p').textContent = (partie.classe ? 'On attend sa réponse…' : 'En attente de ton ami…'); }]]; if (mode === 'local') l.push(['Changer de paquets', aDeux, 1]); if (partie.classe) l.push(['Autre adversaire', () => { const d = partie.decks[cote]; Salon.ferme(); fermeTout(); cherche(d); }, 1]); l.push(['Quitter', () => $('menu').onclick(), 1]);
@@ -559,7 +595,7 @@ $('menu').onclick = () => { if (E && E.fin == null && E.n > 1) score(0); tourS++
 $('aide').onclick = () => { Sons.jouer('carte'); $('accueil').classList.add('cache'); $('regle').classList.remove('cache'); }; $('compris').onclick = () => { $('regle').classList.add('cache'); accueil(); };
 $('commencer').onclick = () => { Sons.lance(); nouvelle(); }; $('reprendre').onclick = () => { Sons.lance(); course = lis(CLE); if (!course.gagne) return duel(); $('accueil').classList.add('cache'); butin(); };
 function accueil() {
-  const c = lis(CLE), mot = (id, t) => { $(id).querySelector('small').textContent = t; }; $('reprendre').classList.toggle('cache', !c); if (c) mot('reprendre', ROIS[c.roi].nom); if (niveau.n) mot('rapide', 'Niveau ' + niveau.c); $('accueil').classList.remove('cache'); eventaille();
+  const c = lis(CLE), mot = (id, t) => { $(id).querySelector('small').textContent = t; }; $('reprendre').classList.toggle('cache', !c); if (c) mot('reprendre', ROIS[c.roi].nom); if (niveau.n) mot('rapide', 'Niveau ' + niveau.c); $('tuto').classList.toggle('sobre', !!(c || niveau.n || lis(CLE_T))); $('accueil').classList.remove('cache'); eventaille();
 }
 function eventaille() { // les modes en éventail, ou droits sur trois colonnes au téléphone
   const l = [...$('tirage').children].filter(b => !b.classList.contains('cache')); l.forEach((b, i) => { const a = i - (l.length - 1) / 2, plat = innerWidth <= 620; b.style.setProperty('--n', i); b.style.setProperty('--r', plat ? '0deg' : a * 4 + 'deg'); b.style.setProperty('--y', plat ? 0 : a * a * 5 + 'px'); });
@@ -639,6 +675,7 @@ function pas(dt, t) {
       if (p.gel && Math.random() < dt * 4) magie.etin(g.x + Math.random() * .8 - .4, .9, g.z + Math.random() * .8 - .4, '#bfeaff', 0, -.5, 0, .9, 0, .8);
     }
   }
+  fleche.visible = fleche.i >= 0 && !verrou && !!E; if (fleche.visible) { fleche.position.set(X(fleche.i), (E.b[fleche.i] ? (E.b[fleche.i].t === 'P' ? 1.15 : 1.7) : .55) + Math.abs(Math.sin(t * .004)) * .3, Z(fleche.i)); fleche.rotation.y = t * .002; }
   viseur.visible = !verrou && survol >= 0 && !!E; if (viseur.visible) viseur.position.set(X(survol), .012, Z(survol));
   const m = MENUS.some(e => !e.classList.contains('cache')); if (m !== auMenu) { auMenu = m; Object.assign(panneau, { y: 1, vy: 0, tenu: false }); document.body.classList.toggle('auMenu', m); image = 0; relance('noir'); }
   majSauts(dt); vivent(dt, t / 1000); bougeGrains(dt); magie.maj(dt, t / 1000); cadre(); if (auMenu) { scenique(dt, t / 1000); peintTout(t / 1000, vueMenu); } else peintTout(t / 1000);

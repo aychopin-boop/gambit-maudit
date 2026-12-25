@@ -13,9 +13,9 @@ const Sons = (() => {
   const loin = f => () => { voie.connect(echo); f(); }, H = (a, b) => a + Math.random() * (b - a);
   // Sons enregistrés : ADPCM 4 bits, décodé au premier usage. Hauteur légèrement différente à chaque fois
   let index = null, corps = null; const prets = {}, PAS = [7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767];
-  const charge = fetch('bruits.bin?v=4').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => { const n = new DataView(b).getUint32(0, true); index = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))); corps = new Uint8Array(b, 4 + n); }).catch(() => {}); // sans ce fichier, il reste les sons fabriqués
+  const charge = fetch('bruits.bin?v=5').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => { const n = new DataView(b).getUint32(0, true); index = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))); corps = new Uint8Array(b, 4 + n); }).catch(() => {}); // sans ce fichier, il reste les sons fabriqués
   const decode = nom => { const [a, n] = index[nom], t = ac.createBuffer(1, n, 32000), d = t.getChannelData(0); let p = 0, i = 0; for (let k = 0; k < n; k++) { const o = corps[(a + k) >> 1], q = k & 1 ? o >> 4 : o & 15, s = PAS[i]; let e = s >> 3; if (q & 4) e += s; if (q & 2) e += s >> 1; if (q & 1) e += s >> 2; p = Math.max(-32768, Math.min(32767, q & 8 ? p - e : p + e)); i = Math.max(0, Math.min(88, i + [-1, -1, -1, -1, 2, 4, 6, 8][q & 7])); d[k] = p / 32768; } return t; };
-  const pris = (nom, v = 1, vit = 1, q = 0) => { if (!index || !index[nom]) return; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = prets[nom] || (prets[nom] = decode(nom)); s.playbackRate.value = vit * (.95 + Math.random() * .1); g.gain.value = v * .62; s.connect(g).connect(voie); s.start(ac.currentTime + q); voie.fin = Math.max(voie.fin, ac.currentTime + q + s.buffer.duration / vit); };
+  const pris = (nom, v = 1, vit = 1, q = 0) => { if (!index || !index[nom]) return; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = prets[nom] || (prets[nom] = decode(nom)); s.playbackRate.value = vit * (.95 + Math.random() * .1); g.gain.value = v * .62; s.connect(g).connect(voie); s.start(ac.currentTime + q); if (voie.duree) s.stop(voie.t + voie.duree + .15); voie.fin = Math.max(voie.fin, ac.currentTime + q + s.buffer.duration / vit); };
   let tourP = 0; const un = (nom, n) => nom + (1 + Math.floor(Math.random() * n)); // une prise au hasard : deux pions posés ne font jamais tout à fait le même bruit
   const S = {
     // Un son par effet de magie.js ; game.js les déclenche tout seul
@@ -26,7 +26,7 @@ const Sons = (() => {
     ftroupe: [.2, loin(() => pris('peau', .85))],
     fpoison: [.2, loin(() => pris('necro', .34, .85))],
     tuile: [.03, () => pris(un('tuile', 3), .6)],
-    sceau: [.3, loin(() => pris('sombre', 1))],
+    sceau: [.3, loin(() => { pris('sourd', .9, .9); pris('fer', .8, .9, .03); pris('grave', .35, .9); })], // un fer rouge qu'on applique sur le bois
     rayon: [.25, loin(() => pris('jet', .9))],
     tourbillon: [.25, loin(() => pris('passe', .9))],
     etincelles: [.12, () => { pris('feu', .5, 1.2); pris('brindille', .3, 1.6, .04); }],
@@ -59,7 +59,8 @@ const Sons = (() => {
     frole: [.14, () => { tourP = (tourP + 1 + Math.floor(Math.random() * 2)) % 3; pris('prend' + (tourP + 1), .12); }], // survol dans l'écran du paquet, où la souris passe sur beaucoup de cartes
     enseigne: [.3, () => { pris('coup1', .8, .8); pris('chaine', .8); }], // les chaînes se tendent, le bois claque
     claque: [.06, () => { pris('pose', 1.1); pris('sourd', .6, 1.1); }],
-    glisse: [.08, () => pris('pierre', .6, 1.2)],
+    glisse: [.08, () => pris('racle', .34, 1.1)], // s'arrête avec la pièce : jouer('glisse', durée)
+    rouleau: [.2, () => { pris('terre', .8, .9); pris('pierre', .6, .7); }],
     prise: [.05, () => { pris(un('bois', 4), 1.2, .8); pris(un('tuile', 3), .7, .9, .05); }],
     bloque: [.1, () => { pris('ecu', 1); pris('bois2', .8, .7); }],
     pioche: [.08, () => { pris('prend2', .7); }],
@@ -70,7 +71,7 @@ const Sons = (() => {
     magie: [.15, loin(() => pris('maudit2', .8))],
     ennemi: [.3, loin(() => pris('necro', 1))],
     pus: [.08, () => pris('marmite', .8, .75)],
-    glace: [.1, () => { pris('givre', .6, 1.12); for (let i = 0; i < 4; i++) souffle(H(1500, 3000), .2, .025, i * .05); }],
+    glace: [.1, () => { pris('cristal', .8, 1.05); pris('givre', .35, 1.12); }],
     pouf: [.06, () => { pris('fumee', .8); }],
     crepite: [.12, () => pris('brindille', .55, 1.7)],
     foudre: [.15, () => { pris('eclair', .9); pris('sourd', .5, .9); }],
@@ -84,17 +85,17 @@ const Sons = (() => {
     perdu: [.5, loin(() => { pris('peau', 1, .8); pris('cor', .7, .7, .1); pris('cor', .7, .56, 1.3); pris('peau', 1, .7, 1.3); })],
   };
   // Mélange : 2 = effet principal, 0 = accompagnement, 1 = le reste. Un effet principal fait baisser ce qui l'est moins ; un accompagnement se tait sous un effet principal ou juste après un autre son ; quatre sons à la fois au plus
-  const RANG = {}; 'sceau rayon tourbillon pics bulles dome canon tambour balai bourrasque miroir croa sous ronces meche poing bravo rireS rireB prise bloque ennemi pus glace foudre boum seisme mur echec enseigne gagne trouve perdu'.split(' ').forEach(n => { RANG[n] = 2; }); 'pouf crepite etincelles impact runes comete lancer envol'.split(' ').forEach(n => { RANG[n] = 0; });
+  const RANG = {}; 'sceau rayon tourbillon pics bulles dome canon tambour balai bourrasque miroir croa sous ronces meche rouleau poing bravo rireS rireB prise bloque ennemi pus glace foudre boum seisme mur echec enseigne gagne trouve perdu'.split(' ').forEach(n => { RANG[n] = 2; }); 'pouf crepite etincelles impact runes comete lancer envol'.split(' ').forEach(n => { RANG[n] = 0; });
   let voix = []; const baisse = (v, k, t) => { if (v.vol <= k) return; v.vol = k; v.gain.cancelScheduledValues(t); v.gain.setTargetAtTime(k, t, .05); };
-  const joue = (n, s, t) => {
+  const joue = (n, s, t, duree) => {
     const r = RANG[n] ?? 1; voix = voix.filter(v => v.fin > t && v.vol > .1); const autres = voix.filter(v => v.nom !== n);
     if (!r && (autres.some(v => v.rang === 2 || v.rang && t - v.t < .3) || autres.length - autres.filter(v => v.rang).length > 1)) return;
     const k = autres.some(v => v.rang > r && t - v.t < .6) ? .45 : r === 2 && autres.some(v => v.rang === 2 && t - v.t < .2) ? .55 : 1;
     if (r === 2) for (const v of voix) if (v.rang < 2) baisse(v, .3, t);
     if (voix.length > 3) baisse(voix.reduce((a, b) => b.rang < a.rang ? b : a), .05, t);
-    const g = ac.createGain(); g.gain.value = k; g.connect(sortie); voie = Object.assign(g, { nom: n, rang: r, t, vol: k, fin: t }); s[1](); voix.push(g);
+    const g = ac.createGain(); g.gain.value = k; g.connect(sortie); voie = Object.assign(g, { nom: n, rang: r, t, vol: k, fin: t, duree }); if (duree) g.gain.setTargetAtTime(0, t + duree - .04, .04); s[1](); if (duree) g.fin = Math.min(g.fin, t + duree); voix.push(g);
   };
-  return { lance, charge, get ac() { return ac; }, noms: Object.keys(S), jouer(n) { if (!ac || muet) return; const s = S[n], t = ac.currentTime; if (t - (dernier[n] || -9) < s[0]) return; dernier[n] = t; joue(n, s, t); },
+  return { lance, charge, get ac() { return ac; }, noms: Object.keys(S), jouer(n, duree) { const s = S[n]; if (!s) return console.error('son inconnu : ' + n); if (!ac || muet) return; const t = ac.currentTime; if (t - (dernier[n] || -9) < s[0]) return; dernier[n] = t; joue(n, s, t, duree); },
     sans(f) { const m = muet; muet = true; f(); muet = m; }, // des effets sans leurs bruits
     get muet() { return muet; }, set muet(v) { muet = v; } };
 })();

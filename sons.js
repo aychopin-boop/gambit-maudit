@@ -13,7 +13,7 @@ const Sons = (() => {
   const loin = f => () => { voie.connect(echo); f(); }, H = (a, b) => a + Math.random() * (b - a);
   // Sons enregistrés : ADPCM 4 bits, décodé au premier usage. Hauteur légèrement différente à chaque fois
   let index = null, corps = null; const prets = {}, PAS = [7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767];
-  const charge = fetch('bruits.bin?v=5').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => { const n = new DataView(b).getUint32(0, true); index = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))); corps = new Uint8Array(b, 4 + n); }).catch(() => {}); // sans ce fichier, il reste les sons fabriqués
+  const charge = fetch('bruits.bin?v=6').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => { const n = new DataView(b).getUint32(0, true); index = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))); corps = new Uint8Array(b, 4 + n); }).catch(() => {}); // sans ce fichier, il reste les sons fabriqués
   const decode = nom => { const [a, n] = index[nom], t = ac.createBuffer(1, n, 32000), d = t.getChannelData(0); let p = 0, i = 0; for (let k = 0; k < n; k++) { const o = corps[(a + k) >> 1], q = k & 1 ? o >> 4 : o & 15, s = PAS[i]; let e = s >> 3; if (q & 4) e += s; if (q & 2) e += s >> 1; if (q & 1) e += s >> 2; p = Math.max(-32768, Math.min(32767, q & 8 ? p - e : p + e)); i = Math.max(0, Math.min(88, i + [-1, -1, -1, -1, 2, 4, 6, 8][q & 7])); d[k] = p / 32768; } return t; };
   const pris = (nom, v = 1, vit = 1, q = 0) => { if (!index || !index[nom]) return; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = prets[nom] || (prets[nom] = decode(nom)); s.playbackRate.value = vit * (.95 + Math.random() * .1); g.gain.value = v * .62; s.connect(g).connect(voie); s.start(ac.currentTime + q); if (voie.duree) s.stop(voie.t + voie.duree + .15); voie.fin = Math.max(voie.fin, ac.currentTime + q + s.buffer.duration / vit); };
   let tourP = 0; const un = (nom, n) => nom + (1 + Math.floor(Math.random() * n)); // une prise au hasard : deux pions posés ne font jamais tout à fait le même bruit
@@ -67,6 +67,7 @@ const Sons = (() => {
     tourne: [.08, () => pris('tourne', .9)],
     melange: [.3, () => pris('bat', .9)],
     range: [.05, () => pris('tape', .8)],
+    bouchon: [.2, () => pris('bouchon', .9)],
     carte: [.05, () => pris('prend1', .9)],
     magie: [.15, loin(() => pris('maudit2', .8))],
     ennemi: [.3, loin(() => pris('necro', 1))],
@@ -95,7 +96,14 @@ const Sons = (() => {
     if (voix.length > 3) baisse(voix.reduce((a, b) => b.rang < a.rang ? b : a), .05, t);
     const g = ac.createGain(); g.gain.value = k; g.connect(sortie); voie = Object.assign(g, { nom: n, rang: r, t, vol: k, fin: t, duree }); if (duree) g.gain.setTargetAtTime(0, t + duree - .04, .04); s[1](); if (duree) g.fin = Math.min(g.fin, t + duree); voix.push(g);
   };
-  return { lance, charge, get ac() { return ac; }, noms: Object.keys(S), jouer(n, duree) { const s = S[n]; if (!s) return console.error('son inconnu : ' + n); if (!ac || muet) return; const t = ac.currentTime; if (t - (dernier[n] || -9) < s[0]) return; dernier[n] = t; joue(n, s, t, duree); },
+  // La fiole de chargement : un filet de liquide en boucle, de plus en plus aigu à mesure qu'elle se remplit. verse(part, secondes pour y arriver), verse(null) : pleine, on remet le bouchon
+  let filet = null; const verse = (p, d = .3) => {
+    if (!ac || !index || muet && p != null) return; const t = ac.currentTime;
+    if (p == null) { if (!filet) return; filet.g.gain.cancelScheduledValues(t); filet.g.gain.setTargetAtTime(0, t, .05); filet.s.stop(t + .4); filet = null; const S0 = S.bouchon; if (!muet) joue('bouchon', S0, t); return; }
+    if (!filet) { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = prets.filet || (prets.filet = decode('filet')); s.loop = true; s.playbackRate.value = .8; g.gain.value = 0; g.gain.setTargetAtTime(.5, t, .06); s.connect(g).connect(sortie); s.start(); filet = { s, g }; }
+    const r = filet.s.playbackRate; r.cancelScheduledValues(t); r.setValueAtTime(r.value, t); r.linearRampToValueAtTime(.8 + .65 * p, t + d);
+  };
+  return { lance, charge, verse, get ac() { return ac; }, noms: Object.keys(S), jouer(n, duree) { const s = S[n]; if (!s) return console.error('son inconnu : ' + n); if (!ac || muet) return; const t = ac.currentTime; if (t - (dernier[n] || -9) < s[0]) return; dernier[n] = t; joue(n, s, t, duree); },
     sans(f) { const m = muet; muet = true; f(); muet = m; }, // des effets sans leurs bruits
     get muet() { return muet; }, set muet(v) { muet = v; } };
 })();

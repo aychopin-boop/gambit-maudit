@@ -357,6 +357,15 @@ const IMG = {}; function vignettes() {
 // --- Interface
 let nMain = 0; const relance = id => { const e = $(id); e.classList.remove('va'); void e.offsetWidth; e.classList.add('va'); }, annonce = (t, s = '') => { $('annonce').textContent = t; if (s) { const p = document.createElement('small'); p.textContent = s; $('annonce').append(p); } relance('annonce'); };
 const boutonCarte = (k, prix, clic) => { const D = CARTES[k] || RELIQUES[k], b = document.createElement('button'); b.className = 'carte'; b.innerHTML = Cartes.html(k, prix); b.style.setProperty('--lum', Cartes.fam(k).lum); b.setAttribute('aria-label', `${D.nom}${D.prix != null ? ', ' + (prix ?? D.prix) + ' énergie' : ''}. ${D.texte}`); Cartes.incline(b); b.onpointerenter = () => Sons.jouer($('paquet').contains(b) ? 'frole' : 'survol'); b.onclick = clic; return b; };
+// Au doigt, pas de survol : un premier appui montre la carte en grand (#loupe), un second, sur elle ou sur la grande, confirme. `loupe` : { b, k, i, c, suite }, i = place dans la main
+let doigt = false, loupe = null; for (const [k, f] of [['pointerdown', e => e.pointerType !== 'mouse'], ['keydown', () => false]]) addEventListener(k, e => { doigt = f(e); document.body.classList.toggle('doigt', doigt); }, true);
+const baisse = () => { if (!loupe) return; loupe.b.classList.remove('vue'); loupe = null; $('loupe').classList.add('cache'); };
+const regarde = (b, k, prix, mot, suite, i = -1) => { if (loupe && loupe.b === b) return suite(); baisse(); loupe = { b, k, i, c: cote, suite }; b.classList.add('vue'); const l = $('loupe'); l.innerHTML = ''; l.append(boutonCarte(k, prix, () => loupe && loupe.suite()), Object.assign(document.createElement('p'), { textContent: mot })); l.classList.toggle('main', i >= 0); l.classList.remove('cache'); };
+const auDoigt = (b, k, mot, clic) => { b.onclick = () => doigt ? regarde(b, k, undefined, mot, () => { baisse(); clic(); }) : clic(); return b; };
+addEventListener('click', e => { if (loupe && !e.target.closest('.carte')) baisse(); });
+const refus = k => E.j[cote].energie < Core.prix(E, cote, k) ? 'Pas assez d’énergie' : CARTES[k].refus || 'Aucune cible pour cette carte';
+const motMain = k => verrou || E.tour !== cote ? 'Attends ton tour' : mode === 'tuto' && etapeT().carte !== k ? 'Pas encore, suis la leçon' : Core.jouable(E, cote, k) ? 'Appuie encore pour la jouer' : refus(k);
+const touche = (b, i) => { const k = E.j[cote].main[i]; if (doigt) regarde(b, k, Core.prix(E, cote, k), motMain(k), () => { if (motMain(k) !== 'Appuie encore pour la jouer') return Sons.jouer('non'); baisse(); prendCarte(i); }, i); else prendCarte(i); };
 // Une gemme = son contour ; la table (le plat du dessus) est le même contour réduit, et chaque facette entre les deux prend la lumière selon son côté
 const GEMMES = [['#e0283c', [[7, 2], [17, 2], [23, 9], [12, 26], [1, 9]]], ['#ff7a1f', [[12, 1], [20, 10], [21, 18], [12, 27], [3, 18], [4, 10]]], ['#22b45a', [[7, 2], [17, 2], [21, 7], [21, 21], [17, 26], [7, 26], [3, 21], [3, 7]]], ['#1fc7c4', [[12, 1], [22, 11], [12, 27], [2, 11]]], ['#2f6cf0', [[12, 1], [22, 7], [22, 21], [12, 27], [2, 21], [2, 7]]], ['#a13cf0', [[9, 1], [17, 4], [21, 17], [14, 27], [4, 22], [4, 9]]]].map(([c, p]) => {
   const n = p.length, m = [0, 1].map(k => p.reduce((s, q) => s + q[k], 0) / n), t = p.map(q => q.map((v, k) => m[k] + (v - m[k]) * .52 - (k ? .8 : 0))), pt = l => l.map(q => q.map(v => v.toFixed(1)).join()).join(' '), b = new THREE.Color(c), mix = (l, s) => '#' + b.clone().lerp(new THREE.Color(l > 0 ? '#ffffff' : '#12061e'), Math.abs(l) * s).getHexString();
@@ -369,9 +378,10 @@ function affiche() {
   const J = E.j[cote], A = E.j[1 - cote], n = J.main.length; gemmes(document.querySelector('#moi .force'), J.energie); gemmes(document.querySelector('#adv .force'), A.energie);
   $('tas').innerHTML = `Tour ${Math.max(1, E.n)}<br>Pioche ${J.pioche.length}`;
   if (carte == null && nMain > n) nMain = n; $('main').innerHTML = ''; J.main.forEach((k, i) => {
-    const b = boutonCarte(k, Core.prix(E, cote, k), () => prendCarte(i)), a = i - (n - 1) / 2, ok = !verrou && E.tour === cote && Core.jouable(E, cote, k) && (mode !== 'tuto' || montree(k)); if (mode === 'tuto' && !verrou && montree(k)) b.classList.add('guide'); b.classList.add(ok ? 'prete' : 'attend'); if (E.tour === cote && !Core.jouable(E, cote, k)) b.classList.add('cher'); if (carte && carte.i === i) b.classList.add('prise'); if (i >= nMain) b.classList.add('neuve');
+    const b = boutonCarte(k, Core.prix(E, cote, k), () => touche(b, i)), a = i - (n - 1) / 2, ok = !verrou && E.tour === cote && Core.jouable(E, cote, k) && (mode !== 'tuto' || montree(k)); if (mode === 'tuto' && !verrou && montree(k)) b.classList.add('guide'); b.classList.add(ok ? 'prete' : 'attend'); if (E.tour === cote && !Core.jouable(E, cote, k)) b.classList.add('cher'); if (carte && carte.i === i) b.classList.add('prise'); if (i >= nMain) b.classList.add('neuve');
     b.style.setProperty('--r', a * 3.4 + 'deg'); b.style.setProperty('--y', a * a * 3 + 'px'); b.style.setProperty('--d', i * -.7 + 's'); $('main').append(b);
   });
+  if (loupe && loupe.i >= 0) { const { i, k, c } = loupe; if (!carte && c === cote && J.main[i] === k) { loupe.b = $('main').children[i]; loupe.b.classList.add('vue'); $('loupe').lastChild.textContent = motMain(k); } else baisse(); }
   explique(); if (n > nMain) Sons.jouer(nMain ? 'pioche' : 'melange'); nMain = n; $('reliques').innerHTML = J.reliques.map(r => `<img src="${IMG[r]}" data-r="${r}" alt="${RELIQUES[r].nom}">`).join('');
   $('reliques').querySelectorAll('img').forEach(m => { m.onpointerenter = e => bulle(e, RELIQUES[m.dataset.r].nom, RELIQUES[m.dataset.r].texte); m.onpointerleave = () => bulle(); });
   const bloque = !verrou && !Core.legaux(E).length; $('passe').classList.toggle('cache', !bloque); if (bloque) $('passe').textContent = Core.echec(E, cote) ? 'Coucher mon roi' : 'Passer le tour';
@@ -460,7 +470,7 @@ $('rapide').onclick = () => { Sons.lance(); atelier({ cle: CLE_P, titre: 'Ton pa
 $('quitteS').onclick = () => { tourS++; Salon.ferme(); $('salon').classList.add('cache'); accueil(); };
 function prendCarte(i) {
   if (verrou) return; if (carte && carte.i === i) return annule(); const k = E.j[cote].main[i], C = CARTES[k]; if (mode === 'tuto' && etapeT().carte !== k) return Sons.jouer('non');
-  if (!Core.jouable(E, cote, k)) { Sons.jouer('non'); annule(); return dire(E.j[cote].energie < Core.prix(E, cote, k) ? 'Pas assez d’énergie' : CARTES[k].refus || 'Aucune cible pour cette carte'); }
+  if (!Core.jouable(E, cote, k)) { Sons.jouer('non'); annule(); return dire(refus(k)); }
   choisie = -1; const rc = $('main').children[i].getBoundingClientRect(); depart = (rc.left + rc.width / 2) / innerWidth * 2 - 1; if (!C.n) return fais({ k: 'carte', i, cibles: [] }); Sons.jouer('carte'); carte = { i, C, cibles: [], permis: mode === 'tuto' ? etapeT().cibles : C.cibles(E, cote, []) }; affiche(); marquer();
 }
 function annule() { carte = null; choisie = -1; affiche(); marquer(); }
@@ -521,7 +531,7 @@ const tire = (l, n) => l.map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]
 const offreMenu = (...a) => offre(...a);
 function offre(titre, texte, l, prendre, boutons) {
   document.querySelector('#choix h2').textContent = titre; document.querySelector('#choix p').textContent = texte; $('offre').innerHTML = ''; $('suites').innerHTML = '';
-  for (const k of l) { $('offre').append(boutonCarte(k, undefined, () => { Sons.jouer('carte'); prendre(k); })); }
+  for (const k of l) { $('offre').append(auDoigt(boutonCarte(k), k, 'Appuie encore pour la prendre', () => { Sons.jouer('carte'); prendre(k); })); }
   for (const [t, f, sobre] of boutons) { const b = document.createElement('button'); b.className = 'btn' + (sobre ? ' sobre' : ''); b.textContent = t; b.onclick = f; $('suites').append(b); } $('choix').classList.remove('cache');
 }
 // --- Création du paquet, avant chaque partie
@@ -531,7 +541,7 @@ const RANG = Object.keys(Cartes.FAM), ordre = Object.keys(CARTES).sort((a, b) =>
 async function atelier(q = SOLO) { if (battues < 1) await cartesPretes(); // q : { cle, titre, bouton, suite(paquet) }
   etape = q; paquet = lis(q.cle); if (!valide(paquet)) paquet = Core.DEPART.slice(); $('titreP').textContent = q.titre; $('jouer').textContent = q.bouton; trie('');
   $('accueil').classList.add('cache'); $('choix').classList.add('cache'); $('paquet').classList.remove('cache'); const g = $('etal'); g.innerHTML = '';
-  for (const k of ordre) { const d = document.createElement('div'); d.className = 'casier'; const b = boutonCarte(k, undefined, () => compte(k, 1)), m = document.createElement('div'); m.className = 'nb'; m.innerHTML = '<button>−</button><span></span><button>+</button>'; m.firstChild.onclick = () => compte(k, -1); m.lastChild.onclick = () => compte(k, 1); m.firstChild.setAttribute('aria-label', 'Retirer ' + CARTES[k].nom); m.lastChild.setAttribute('aria-label', 'Ajouter ' + CARTES[k].nom); b.oncontextmenu = e => { e.preventDefault(); compte(k, -1); };
+  for (const k of ordre) { const d = document.createElement('div'); d.className = 'casier'; const b = auDoigt(boutonCarte(k), k, 'Appuie encore pour l’ajouter', () => compte(k, 1)), m = document.createElement('div'); m.className = 'nb'; m.innerHTML = '<button>−</button><span></span><button>+</button>'; m.firstChild.onclick = () => compte(k, -1); m.lastChild.onclick = () => compte(k, 1); m.firstChild.setAttribute('aria-label', 'Retirer ' + CARTES[k].nom); m.lastChild.setAttribute('aria-label', 'Ajouter ' + CARTES[k].nom); b.oncontextmenu = e => { e.preventDefault(); compte(k, -1); };
     b.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') bulle(e, CARTES[k].nom, CARTES[k].texte); }); b.onpointerleave = () => bulle(); d.dataset.k = k; d.append(b, m); g.append(d); } compteur();
 }
 function trie(f) { filtre = f; $('filtres').innerHTML = ''; for (const [k, nom] of FILTRES) { const b = document.createElement('button'); if (Cartes.DE[ordre.find(c => Cartes.DE[c] === k)]) { const m = new Image(); m.src = Cartes.picto(k); m.alt = ''; b.append(m); } b.append(nom); b.setAttribute('aria-pressed', k === f); b.onclick = () => { Sons.jouer('choix'); trie(k); }; $('filtres').append(b); } filtrer(); $('etal').scrollTop = 0; }
@@ -585,14 +595,14 @@ cv.onpointermove = e => {
   if (i !== survol) { survol = i; if (carte && carte.C.rangee) marquer(); } const l = i >= 0 && !verrou ? etats(i) : []; if (l.length) bulle(e, E.b[i] ? NOMS[E.b[i].t] : 'Case', l.join('<br>')); else bulle();
 };
 cv.onpointerleave = () => { survol = -1; bulle(); };
-cv.onpointerup = e => { const g = glisse; glisse = null; if (!g || g.loin) return; if (g.b === 2) return E && !verrou && annule(); if (!E || $('jeu').classList.contains('cache')) return; const i = caseSous(e); survol = i; clicCase(i); };
+cv.onpointerup = e => { const g = glisse; glisse = null; if (!g || g.loin || loupe) return; if (g.b === 2) return E && !verrou && annule(); if (!E || $('jeu').classList.contains('cache')) return; const i = caseSous(e); survol = i; clicCase(i); };
 cv.addEventListener('wheel', e => { vueC.z = Math.max(.6, Math.min(1.35, vueC.z * (1 + Math.sign(e.deltaY) * .06))); }, { passive: true });
-addEventListener('keydown', e => { if (e.key === 'Escape' && !$('quitter').classList.contains('cache')) return reste(); if (!E || verrou) return; if (e.key === 'Escape') annule(); else if (e.key >= '1' && e.key <= '6' && E.j[cote].main[e.key - 1]) prendCarte(e.key - 1); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('quitter').classList.contains('cache')) return reste(); if (!E || verrou) return; if (e.key === 'Escape') { baisse(); annule(); } else if (e.key >= '1' && e.key <= '6' && E.j[cote].main[e.key - 1]) prendCarte(e.key - 1); });
 const majSon = () => { $('son').classList.toggle('muet', !!reg.muet); $('son').setAttribute('aria-label', reg.muet ? 'Remettre le son' : 'Couper le son'); Sons.muet = reg.muet; };
 $('son').onclick = () => { reg.muet = !reg.muet; ecris(REGLAGES, reg); Sons.lance(); majSon(); Sons.jouer('choix'); };
 $('vueB').onclick = () => { const haut = vueC.h < 1.3; Object.assign(vueC, { a: 0, h: haut ? 1.45 : .78, z: 1 }); };
 $('passe').onclick = () => { if (!verrou) fais({ k: 'passe' }); };
-const fermeTout = () => { if (E && gele) devoile(); E = null; verrou = true; carte = null; choisie = -1; efface(); dire(''); bulle(); fermeRideau(); tient(); for (const k of ['jeu', 'menu', 'choix', 'paquet', 'salon', 'regle', 'quitter']) $(k).classList.add('cache'); };
+const fermeTout = () => { if (E && gele) devoile(); E = null; verrou = true; carte = null; choisie = -1; baisse(); efface(); dire(''); bulle(); fermeRideau(); tient(); for (const k of ['jeu', 'menu', 'choix', 'paquet', 'salon', 'regle', 'quitter']) $(k).classList.add('cache'); };
 // Menu : une partie en cours ne se quitte qu'après confirmation
 const quitte = () => { if (E && E.fin == null && E.n > 1) score(0); tourS++; Salon.ferme(); fermeTout(); accueil(); }, reste = () => $('quitter').classList.add('cache');
 $('menu').onclick = () => { if (!E || E.fin != null) return quitte(); if (!$('quitter').classList.contains('cache')) return reste(); Sons.jouer('carte');

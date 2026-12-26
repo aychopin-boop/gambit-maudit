@@ -360,9 +360,10 @@ const boutonCarte = (k, prix, clic) => { const D = CARTES[k] || RELIQUES[k], b =
 // Au doigt, pas de survol : un premier appui montre la carte en grand (#loupe), un second, sur elle ou sur la grande, confirme. `loupe` : { b, k, i, c, suite }, i = place dans la main
 let doigt = false, loupe = null; for (const [k, f] of [['pointerdown', e => e.pointerType !== 'mouse'], ['keydown', () => false]]) addEventListener(k, e => { doigt = f(e); document.body.classList.toggle('doigt', doigt); }, true);
 const baisse = () => { if (!loupe) return; loupe.b.classList.remove('vue'); loupe = null; $('loupe').classList.add('cache'); };
-const regarde = (b, k, prix, mot, suite, i = -1) => { if (loupe && loupe.b === b) return suite(); baisse(); loupe = { b, k, i, c: cote, suite }; b.classList.add('vue'); const l = $('loupe'); l.innerHTML = ''; l.append(boutonCarte(k, prix, () => loupe && loupe.suite()), Object.assign(document.createElement('p'), { textContent: mot })); l.classList.toggle('main', i >= 0); l.classList.remove('cache'); };
+const regarde = (b, k, prix, mot, suite, i = -1) => { if (loupe && loupe.b === b) return suite(); baisse(); loupe = { b, k, i, c: cote, suite }; b.classList.add('vue'); const l = $('loupe'); l.innerHTML = ''; l.append(boutonCarte(k, prix), Object.assign(document.createElement('p'), { textContent: mot }), Object.assign(document.createElement('small'), { textContent: 'À côté : la reposer' })); l.classList.toggle('main', i >= 0); l.classList.remove('cache'); };
 const auDoigt = (b, k, mot, clic) => { b.onclick = () => doigt ? regarde(b, k, undefined, mot, () => { baisse(); clic(); }) : clic(); return b; };
-addEventListener('click', e => { if (loupe && !e.target.closest('.carte')) baisse(); });
+// #loupe couvre tout l'écran, sauf la main : c'est l'endroit touché qui décide, sur la grande carte ou à côté
+$('loupe').onclick = e => { if (!loupe) return; const r = $('loupe').firstChild.getBoundingClientRect(); if (e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom) return loupe.suite(); Sons.jouer('carte'); baisse(); };
 const refus = k => E.j[cote].energie < Core.prix(E, cote, k) ? 'Pas assez d’énergie' : CARTES[k].refus || 'Aucune cible pour cette carte';
 const motMain = k => verrou || E.tour !== cote ? 'Attends ton tour' : mode === 'tuto' && etapeT().carte !== k ? 'Pas encore, suis la leçon' : Core.jouable(E, cote, k) ? 'Appuie encore pour la jouer' : refus(k);
 const touche = (b, i) => { const k = E.j[cote].main[i]; if (doigt) regarde(b, k, Core.prix(E, cote, k), motMain(k), () => { if (motMain(k) !== 'Appuie encore pour la jouer') return Sons.jouer('non'); baisse(); prendCarte(i); }, i); else prendCarte(i); };
@@ -381,7 +382,7 @@ function affiche() {
     const b = boutonCarte(k, Core.prix(E, cote, k), () => touche(b, i)), a = i - (n - 1) / 2, ok = !verrou && E.tour === cote && Core.jouable(E, cote, k) && (mode !== 'tuto' || montree(k)); if (mode === 'tuto' && !verrou && montree(k)) b.classList.add('guide'); b.classList.add(ok ? 'prete' : 'attend'); if (E.tour === cote && !Core.jouable(E, cote, k)) b.classList.add('cher'); if (carte && carte.i === i) b.classList.add('prise'); if (i >= nMain) b.classList.add('neuve');
     b.style.setProperty('--r', a * 3.4 + 'deg'); b.style.setProperty('--y', a * a * 3 + 'px'); b.style.setProperty('--d', i * -.7 + 's'); $('main').append(b);
   });
-  if (loupe && loupe.i >= 0) { const { i, k, c } = loupe; if (!carte && c === cote && J.main[i] === k) { loupe.b = $('main').children[i]; loupe.b.classList.add('vue'); $('loupe').lastChild.textContent = motMain(k); } else baisse(); }
+  if (loupe && loupe.i >= 0) { const { i, k, c } = loupe; if (!carte && c === cote && J.main[i] === k) { loupe.b = $('main').children[i]; loupe.b.classList.add('vue'); $('loupe').querySelector('p').textContent = motMain(k); } else baisse(); }
   explique(); if (n > nMain) Sons.jouer(nMain ? 'pioche' : 'melange'); nMain = n; $('reliques').innerHTML = J.reliques.map(r => `<img src="${IMG[r]}" data-r="${r}" alt="${RELIQUES[r].nom}">`).join('');
   $('reliques').querySelectorAll('img').forEach(m => { m.onpointerenter = e => bulle(e, RELIQUES[m.dataset.r].nom, RELIQUES[m.dataset.r].texte); m.onpointerleave = () => bulle(); });
   const bloque = !verrou && !Core.legaux(E).length; $('passe').classList.toggle('cache', !bloque); if (bloque) $('passe').textContent = Core.echec(E, cote) ? 'Coucher mon roi' : 'Passer le tour';
@@ -477,7 +478,7 @@ function annule() { carte = null; choisie = -1; affiche(); marquer(); }
 function clicCase(i) {
   if (verrou || !E) return; if (mode === 'tuto' && !carte && (!etapeT().coup || !etapeT().coup.includes(i))) return Sons.jouer('non');
   if (carte) {
-    if (i < 0 || !carte.permis.includes(i)) return Sons.jouer('non'); carte.cibles.push(i); const { i: n, C, cibles } = carte;
+    if (i < 0 || !carte.permis.includes(i)) { if (!doigt) return Sons.jouer('non'); Sons.jouer('carte'); return annule(); } carte.cibles.push(i); const { i: n, C, cibles } = carte;
     if (cibles.length === C.n) return fais({ k: 'carte', i: n, cibles }); carte.permis = C.cibles(E, cote, cibles); Sons.jouer('choix'); affiche(); return marquer();
   }
   if (choisie >= 0) { const m = vises.find(m => m.d === i); if (m) return fais({ k: 'coup', a: m.a, d: m.d }); }
@@ -595,7 +596,7 @@ cv.onpointermove = e => {
   if (i !== survol) { survol = i; if (carte && carte.C.rangee) marquer(); } const l = i >= 0 && !verrou ? etats(i) : []; if (l.length) bulle(e, E.b[i] ? NOMS[E.b[i].t] : 'Case', l.join('<br>')); else bulle();
 };
 cv.onpointerleave = () => { survol = -1; bulle(); };
-cv.onpointerup = e => { const g = glisse; glisse = null; if (!g || g.loin || loupe) return; if (g.b === 2) return E && !verrou && annule(); if (!E || $('jeu').classList.contains('cache')) return; const i = caseSous(e); survol = i; clicCase(i); };
+cv.onpointerup = e => { const g = glisse; glisse = null; if (loupe) return baisse(); if (!g || g.loin) return; if (g.b === 2) return E && !verrou && annule(); if (!E || $('jeu').classList.contains('cache')) return; const i = caseSous(e); survol = i; clicCase(i); };
 cv.addEventListener('wheel', e => { vueC.z = Math.max(.6, Math.min(1.35, vueC.z * (1 + Math.sign(e.deltaY) * .06))); }, { passive: true });
 addEventListener('keydown', e => { if (e.key === 'Escape' && !$('quitter').classList.contains('cache')) return reste(); if (!E || verrou) return; if (e.key === 'Escape') { baisse(); annule(); } else if (e.key >= '1' && e.key <= '6' && E.j[cote].main[e.key - 1]) prendCarte(e.key - 1); });
 const majSon = () => { $('son').classList.toggle('muet', !!reg.muet); $('son').setAttribute('aria-label', reg.muet ? 'Remettre le son' : 'Couper le son'); Sons.muet = reg.muet; };

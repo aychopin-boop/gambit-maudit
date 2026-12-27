@@ -4,7 +4,7 @@ const Modeles = (() => {
 const C = { bois: '#8A5A36', boisC: '#B27C4B', boisO: '#5C3A24', or: '#F0BC42', bronze: '#C98B3C', fer: '#6C7480', ferC: '#A9B3BF', rouge: '#B8372F', rougeO: '#8A2622', noir: '#2A2430', blanc: '#F7F1E6', creme: '#EAD9B8',
   pierre: '#A9A6A0', pierreO: '#7F7D7C', pus: '#A8C64A', pusO: '#6E8F2E', violet: '#7D5BA6', feu: '#FF8A2B', flamme: '#FFD98A', cire: '#F3E3BF', cireO: '#DCC292', paille: '#E0BE68', glace: '#BFE6F2', glaceO: '#8CC8DD', papier: '#FBF3DC', peau: '#E9B58C',
   clair: '#E9D3A4', sombre: '#A8623C', vert: '#4F8A4C', cuivre: '#4FA892', brique: '#B9654A' };
-const CAMPS = [{ a: '#FFF8E8', b: '#E6D5B2', d: '#B8372F', e: '#F0BC42' }, { a: '#51477A', b: '#3A3158', d: '#4FB39A', e: '#C3CDD8' }];
+const CAMPS = [{ a: '#FFF8E8', b: '#E6D5B2', d: '#B8372F', e: '#F0BC42' }, { a: '#3E3634', b: '#27211F', d: '#D9962E', e: '#F0BC42' }];
 const col = new THREE.Color(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), eu = new THREE.Euler();
 class Forme {
   constructor() { this.p = []; this.teintes = []; this.rep = []; }

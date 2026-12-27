@@ -1,9 +1,9 @@
 // Bruitages : jouer(nom). Sons enregistrés (`pris`, tirés de bruits.bin, fait par outils/bruits.py) et sons fabriqués, souvent mêlés. Magie de taverne : grave, souffle, braise ; ni cloche ni sifflement aigu, l'utilisateur entendait un oiseau. Chaque son a un délai minimal pour ne pas saturer.
 const Sons = (() => {
-  let ac, sortie, echo, voie, muet = false, bruit; const dernier = {};
+  let ac, sortie, echo, voie, muet = false, bruit, maitre, forceB = 1, forceM = 1; const dernier = {};
   const lance = autre => {
     if (ac) { if (ac.state !== 'running') ac.resume(); tourne(); return; }
-    ac = autre || new (window.AudioContext || window.webkitAudioContext)(); sortie = ac.createDynamicsCompressor(); const g = ac.createGain(); g.gain.value = .5; sortie.connect(g).connect(ac.destination);
+    ac = autre || new (window.AudioContext || window.webkitAudioContext)(); sortie = ac.createDynamicsCompressor(); const g = ac.createGain(); g.gain.value = .5 * forceB; maitre = g; sortie.connect(g).connect(ac.destination);
     const n = Math.floor(ac.sampleRate * 1.5), ri = ac.createBuffer(2, n, ac.sampleRate); for (let c = 0; c < 2; c++) { const d = ri.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / n * 6.5); } const salle = ac.createConvolver(), gs = ac.createGain(); salle.buffer = ri; gs.gain.value = .3; echo = ac.createGain(); echo.connect(salle).connect(gs).connect(g); // l'écho de la taverne, pour la magie
     bruit = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = bruit.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     if (!autre) tourne();
@@ -95,7 +95,7 @@ const Sons = (() => {
     const r = RANG[n] ?? 1; voix = voix.filter(v => v.fin > t && v.vol > .1); const autres = voix.filter(v => v.nom !== n);
     if (!r && (autres.some(v => v.rang === 2 || v.rang && t - v.t < .3) || autres.length - autres.filter(v => v.rang).length > 1)) return;
     const k = autres.some(v => v.rang > r && t - v.t < .6) ? .45 : r === 2 && autres.some(v => v.rang === 2 && t - v.t < .2) ? .55 : 1;
-    if (r === 2 && lecteur && !repos) { const g = volM.gain; g.cancelScheduledValues(t); g.setTargetAtTime(NIVEAU[liste] * .5, t, .06); g.setTargetAtTime(NIVEAU[liste], t + 1.3, .7); } // la musique s'efface sous un effet
+    if (r === 2 && lecteur && !repos) { const g = volM.gain; g.cancelScheduledValues(t); g.setTargetAtTime(niv() * .5, t, .06); g.setTargetAtTime(niv(), t + 1.3, .7); } // la musique s'efface sous un effet
     if (r === 2) for (const v of voix) if (v.rang < 2) baisse(v, .3, t);
     if (voix.length > 3) baisse(voix.reduce((a, b) => b.rang < a.rang ? b : a), .05, t);
     const g = ac.createGain(); g.gain.value = k; g.connect(sortie); voie = Object.assign(g, { nom: n, rang: r, t, vol: k, fin: t, duree }); if (duree) g.gain.setTargetAtTime(0, t + duree - .04, .04); s[1](); if (duree) g.fin = Math.min(g.fin, t + duree); voix.push(g);
@@ -108,9 +108,9 @@ const Sons = (() => {
     const r = filet.s.playbackRate; r.cancelScheduledValues(t); r.setValueAtTime(r.value, t); r.linearRampToValueAtTime(.8 + .65 * p, t + d);
   };
   // Musique : un seul lecteur, qui lit les fichiers au fil de l'eau. Une liste par ambiance, mélangée, avec un silence entre deux morceaux. Elle ne passe pas par `sortie` : son compresseur la ferait pomper
-  const LISTES = { menu: ['auberge', 'fete'], duel: ['barde', 'marche', 'chemin', 'moisson', 'menestrel', 'festin'] }, NIVEAU = { menu: .335, duel: .24 }, SILENCE = 5;
+  const LISTES = { menu: ['auberge', 'fete'], duel: ['barde', 'marche', 'chemin', 'moisson', 'menestrel', 'festin'] }, NIVEAU = { menu: .335, duel: .24 }, SILENCE = 5, niv = () => NIVEAU[liste] * forceM;
   let lecteur = null, volM = null, liste = 'menu', reste = [], veut = false, repos = 0, des = 0;
-  const monte = d => { const t = ac.currentTime; volM.gain.cancelScheduledValues(t); volM.gain.setTargetAtTime(NIVEAU[liste], t, d); };
+  const monte = d => { const t = ac.currentTime; volM.gain.cancelScheduledValues(t); volM.gain.setTargetAtTime(niv(), t, d); };
   const suivant = () => { clearTimeout(repos); repos = 0; if (!reste.length) { const l = LISTES[liste], fin = lecteur.nom; reste = l.map(n => [Math.random(), n]).sort((a, b) => a[0] - b[0]).map(q => q[1]); if (reste[0] === fin && l.length > 1) reste.push(reste.shift()); if (liste === 'menu' && !fin) reste = l.slice(); } lecteur.nom = reste.shift(); lecteur.src = 'musique/' + lecteur.nom + '.mp3'; volM.gain.cancelScheduledValues(ac.currentTime); volM.gain.value = 0; monte(lecteur.nom === BATAILLE ? .3 : 1.2); tourne(); };
   const plusTard = s => { clearTimeout(repos); repos = setTimeout(suivant, s * 1000); };
   function tourne() { // appelé à chaque geste : si le navigateur a refusé ou coupé la musique, elle repart
@@ -123,7 +123,9 @@ const Sons = (() => {
   const BATAILLE = 'assaut', tension = () => { if (!lecteur || !veut || liste !== 'duel' || performance.now() < des) return; des = performance.now() + (95 + 240) * 1e3; reste.unshift(BATAILLE); fondu(.8); };
   const calme = () => { if (!lecteur) return; const l = reste.length; reste = reste.filter(n => n !== BATAILLE); if (reste.length < l || lecteur.nom === BATAILLE && !repos) fondu(2); };
   document.addEventListener('visibilitychange', () => { if (!lecteur) return; if (document.hidden) lecteur.pause(); else tourne(); });
-  return { lance, charge, verse, ambiance, tension, calme, get lecteur() { return lecteur; }, get musique() { return veut; }, set musique(v) { veut = v; if (v) tourne(); else if (lecteur) lecteur.pause(); }, get ac() { return ac; }, noms: Object.keys(S), jouer(n, duree) { const s = S[n]; if (!s) return console.error('son inconnu : ' + n); if (!ac || muet) return; const t = ac.currentTime; if (t - (dernier[n] || -9) < s[0]) return; dernier[n] = t; joue(n, s, t, duree); },
+  return { lance, charge, verse, ambiance, tension, calme, get lecteur() { return lecteur; }, get musique() { return veut; }, set musique(v) { veut = v; if (v) tourne(); else if (lecteur) lecteur.pause(); }, get ac() { return ac; }, noms: Object.keys(S),
+    regle(m, b) { forceM = m; if (lecteur && !repos) monte(.08); forceB = b; if (maitre) maitre.gain.setTargetAtTime(.5 * b, ac.currentTime, .03); }, // volumes choisis par le joueur, 1 = le mélange d'origine
+    jouer(n, duree) { const s = S[n]; if (!s) return console.error('son inconnu : ' + n); if (!ac || muet) return; const t = ac.currentTime; if (t - (dernier[n] || -9) < s[0]) return; dernier[n] = t; joue(n, s, t, duree); },
     sans(f) { const m = muet; muet = true; f(); muet = m; }, // des effets sans leurs bruits
     get muet() { return muet; }, set muet(v) { muet = v; } };
 })();

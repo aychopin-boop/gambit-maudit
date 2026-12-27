@@ -9,7 +9,7 @@ const DE = { rouleau: 'assaut', elan: 'assaut', piege: 'assaut', seisme: 'assaut
   foudre: 'assaut', catapulte: 'assaut', duel: 'assaut', grappin: 'assaut', bombe: 'assaut', oubli: 'sort', metamorphose: 'sort', crapaud: 'sort', portail: 'sort', confusion: 'sort', perroquet: 'sort', palissade: 'garde', armure: 'garde', cafe: 'garde', verglas: 'garde', gouffre: 'poison', ronces: 'poison', nuage: 'poison',
   renfort: 'troupe', adoubement: 'troupe', mercenaire: 'troupe', donne: 'troupe', gourde: 'troupe', dime: 'troupe', sabotage: 'troupe', rappel: 'troupe' };
 const MENU = { mNouvelle: { nom: 'Nouvelle partie', texte: 'Compose ton paquet et défie les quatre rois.', f: 'troupe' }, mReprendre: { nom: 'Reprendre', texte: 'Retourne t’asseoir là où tu t’es arrêté.', f: 'relique' }, mRapide: { nom: 'Partie rapide', texte: 'Un inconnu de ton niveau, en ligne.', f: 'assaut' }, mDeux: { nom: 'Face à face', texte: 'À deux sur le même écran.', f: 'garde' }, mAmi: { nom: 'Inviter un ami', texte: 'Donne-lui ton code, en ligne.', f: 'sort' } };
-const genre = k => DE[k] || (MENU[k] || {}).f || 'relique', fam = k => FAM[genre(k)];
+Langue.suit(MENU); const genre = k => DE[k] || (MENU[k] || {}).f || 'relique', fam = k => FAM[genre(k)];
 // Picto de la famille, sur un médaillon à sa couleur : épées, œil, bouclier, pion, crâne. Repère centré, de -30 à 30
 const CLAIR = '#fff1cc', PICTO = {
   assaut: o => { for (const s of [1, -1]) o.a(0, 0, 1, s * .78, q => q.f('M-5.5 10V-24L0 -33L5.5 -24V10Z', CLAIR, 3, 0).f('M-14 9H14V16H-14Z', CLAIR, 3, 0).f('M-4 16H4V29H-4Z', CLAIR, 3, 0)); },
@@ -30,8 +30,10 @@ let papier = null; function vieux() { // papier commun à toutes les cartes : fi
 function cachet(g, o, prix) { // prix sur un cachet de cire
     g.save(); g.translate(66, 70); let p = ''; for (let i = 0; i <= 14; i++) { const a = i / 14 * 6.283, r = 54 + (i % 14 ? Math.sin(i * 2.4) * 5 : 0); p += (i ? 'L' : 'M') + (Math.cos(a) * r).toFixed(1) + ' ' + (Math.sin(a) * r).toFixed(1); } o.f(p + 'Z', prix ? '#c02f22' : '#6f8f36', 6, 11).t(I.cer(0, 0, 39), 3); g.font = '800 72px Grenze, Georgia, serif'; g.lineWidth = 9; g.strokeStyle = ENCRE; g.strokeText(prix, 0, 5); g.fillStyle = '#ffe9b0'; g.fillText(prix, 0, 5); g.restore();
 }
+// Hauteur réelle d'un titre, et décalage qui le centre : les signes hindis et arabes dépassent en haut ou en bas
+const encre = (g, t) => { const m = g.measureText(t), a = m.actualBoundingBoxAscent, b = m.actualBoundingBoxDescent; return [a + b, (a - b) / 2 - 1]; };
 function dessine(k, prix, fond = true, sujet = true) {
-  const D = CARTES[k] || RELIQUES[k] || MENU[k], F = fam(k), t = toile(), g = t.getContext('2d'), o = I.outil(g), carte = !!CARTES[k]; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const D = CARTES[k] || RELIQUES[k] || MENU[k], F = fam(k), t = toile(), g = t.getContext('2d'), o = I.outil(g), carte = !!CARTES[k]; g.direction = Langue.dir; g.textAlign = 'center'; g.textBaseline = 'middle';
   const scene = f => { g.save(); g.translate(CX, CY); f(); g.restore(); };
   if (fond) {
     g.save(); g.clip(new Path2D(coins(2, 2, L - 4, H - 4, 22))); g.drawImage(vieux(), 0, 0); g.restore(); o.t(coins(4, 4, L - 8, H - 8, 21), 5).t(coins(19, 19, L - 38, H - 38, 14), 11, F.c).t(coins(13, 13, L - 26, H - 26, 17), 2).t(coins(26, 26, L - 52, H - 52, 11), 2.5);
@@ -43,8 +45,8 @@ function dessine(k, prix, fond = true, sujet = true) {
     if (!carte) o.f('M196 36H316L330 54L316 74H196L182 54Z', '#f6e6bd', 4, 0).f(I.astre(CX, 55, 14), F.c, 0, 0).f(I.astre(CX - 34, 55, 8), F.c, 0, 0).f(I.astre(CX + 34, 55, 8), F.c, 0, 0);
     // Titre sur une banderole
     for (const s of [1, -1]) { g.save(); g.translate(CX, 0); g.scale(s, 1); o.f('M190 440H240L226 466L240 494H190Z', F.c, 4, 0); g.restore(); } o.f('M44 426C160 414 352 414 468 426V486C352 474 160 474 44 486Z', '#fbeecb', 5, 8);
-    let s = 57; do g.font = `800 ${--s}px Grenze, Georgia, serif`; while (g.measureText(D.nom).width > 392); g.fillStyle = ENCRE; g.fillText(D.nom, CX, 451);
-    let l; s = 46; do { g.font = `700 ${--s}px "Alegreya Sans", "Segoe UI", sans-serif`; l = ['']; for (const m of D.texte.split(' ')) { const e = l[l.length - 1], n = e ? e + ' ' + m : m; if (g.measureText(n).width > 408) l.push(m); else l[l.length - 1] = n; } } while (l.length * s * 1.04 > 196);
+    let s = 57; do g.font = `800 ${--s}px ${Langue.titre}`; while (g.measureText(D.nom).width > 392 || (Langue.haut && encre(g, D.nom)[0] > 56)); g.fillStyle = ENCRE; g.fillText(D.nom, CX, 451 + (Langue.haut ? encre(g, D.nom)[1] : 0));
+    let l; const mots = Langue.coupe(D.texte); s = 46; do { g.font = `700 ${--s}px ${Langue.texte}`; l = ['']; for (const m of mots) { const e = l[l.length - 1], n = e ? e + (Langue.serre ? '' : ' ') + m : m; if (g.measureText(n).width > 408) l.push(m); else l[l.length - 1] = n; } } while (l.length * s * 1.04 > 196 || (s > 20 && l.some(x => g.measureText(x).width > 416)));
     l.forEach((x, i) => g.fillText(x, CX, 594 + (i - (l.length - 1) / 2) * s * 1.04)); for (const x of [-1, 1]) o.t(`M${CX + x * 22} 703H${CX + x * 150}`, 2.5); o.f(I.astre(CX, 703, 13, .35, 4), F.c, 0, 0);
   }
   if (fond && prix != null) cachet(g, o, prix);
@@ -58,10 +60,12 @@ function dos() { // dos commun : œil dans un soleil
 const cache = {}, gardees = {}, textures = {}, peint = c => { const [k, s] = c.split('/'); if (s !== 'prix') return dessine(k, null, s === 'fond', s === 'fig'); const t = toile(), g = t.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle'; cachet(g, I.outil(g), +k); return t; }, url = c => cache[c] || (cache[c] = peint(c).toDataURL());
 // Des aides en arrière-plan (graveur.js) dessinent et compressent : le jeu continue de tourner pendant ce temps. Sans elles, la page s'en charge
 const aides = [], attente = new Map(); let tour = 0; if (typeof HTMLElement !== 'undefined' && window.OffscreenCanvas) try { for (let i = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 2)); i--;) { const w = new Worker('graveur.js'); w.onmessage = e => { const f = attente.get(e.data.n); attente.delete(e.data.n); if (f) f(e.data.b); }; w.onerror = () => { aides.length = 0; for (const f of attente.values()) f(null); attente.clear(); }; aides.push(w); } } catch { aides.length = 0; }
-const grave = async c => (aides.length && await new Promise(ok => { const n = ++tour; attente.set(n, ok); aides[n % aides.length].postMessage({ n, c, css: document.querySelector('link[rel=stylesheet]').href }); })) || new Promise(ok => peint(c).toBlob(ok));
-const prepare = async c => { if (cache[c]) return; const b = await grave(c); if (!b || cache[c]) return; const u = cache[c] = URL.createObjectURL(b), m = gardees[c] = new Image(); m.src = u; try { await m.decode(); } catch {} };
+const grave = async c => (aides.length && await new Promise(ok => { const n = ++tour; attente.set(n, ok); aides[n % aides.length].postMessage({ n, c, css: document.querySelector('link[rel=stylesheet]').href, l: Langue.code }); })) || new Promise(ok => peint(c).toBlob(ok));
+let edition = 0; // change avec la langue : une image commandée avant est jetée
+const prepare = async c => { if (cache[c]) return; const e = edition, b = await grave(c); if (e !== edition) return prepare(c); if (!b || cache[c]) return; const u = cache[c] = URL.createObjectURL(b), m = gardees[c] = new Image(); m.src = u; try { await m.decode(); } catch {} };
 const tex = c => { const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 8; return t; };
 return { FAM, DE, MENU, fam, peint, L, H, aPreparer: () => [...[0, 1, 2, 3, 4, 5, 6].map(p => p + '/prix'), ...[...Object.keys(CARTES), ...Object.keys(RELIQUES)].flatMap(k => [k + '/fond', k + '/fig'])], prepare,
+  oublie() { edition++; for (const c in cache) if (!c.endsWith('/prix')) { URL.revokeObjectURL(cache[c]); delete cache[c]; delete gardees[c]; } for (const k in textures) if (k !== 'dos') { textures[k].dispose(); delete textures[k]; } }, // nouvelle langue
   garde(l) { for (const k in textures) if (k !== 'dos' && !l.includes(k)) { textures[k].dispose(); delete textures[k]; } }, a: k => !!textures[k],
   html(k, prix) { const p = prix ?? (CARTES[k] || {}).prix, im = (c, s) => `<img class="${c}" src="${url(s)}" alt="" draggable="false" decoding="sync">`; return `<span class="corps">${im('fond', k + '/fond')}${p == null ? '' : im('prix', p + '/prix')}${im('fig', k + '/fig')}<i class="reflet"></i></span>`; },
   picto(f) { const c = toile(96, 96); medaille(c.getContext('2d'), f, 48, 48, .98); return c.toDataURL(); },

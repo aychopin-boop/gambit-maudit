@@ -7,7 +7,7 @@ const CLE = 'gambit-v1', REGLAGES = 'gambit-reglages';
 const lis = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, ecris = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 let cote = 0; const rel = c => c === cote ? 0 : 1; // cote : camp de celui qui regarde, toujours en bas de l'écran. rel : 0 = lui, 1 = en face
 const lin = c => new THREE.Color(c).convertSRGBToLinear(), X = i => cote ? 3.5 - (i & 7) : (i & 7) - 3.5, Z = i => cote ? (i >> 3) - 3.5 : 3.5 - (i >> 3), h2 = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
-const reg = Object.assign({ muet: false }, lis(REGLAGES));
+const reg = Object.assign({ muet: false, musique: true }, lis(REGLAGES));
 let noir = false, force = null; // force : couleur imposée pour les tests
  const COUL = c => noir ? 1 - c : c, CAMPS = c => M.CAMPS[COUL(c)];
 let course = null, E = null, verrou = true, choisie = -1, carte = null, survol = -1, vitesse = 1;
@@ -409,9 +409,10 @@ async function agis(f) { const P = E; verrou = true; choisie = -1; carte = null;
 async function suite() {
   const P = E;
   while (E === P) {
-    if (E.fin != null) { affiche(); return finDuel(); }
+    if (E.fin != null) { affiche(); Sons.calme(); return finDuel(); }
     if (E.coups <= 0) { Core.finTour(E); affiche(); await raconte(); continue; }
     sort = Core.issue(E); if (sort === 'mat') { Core.mat(E); await raconte(); continue; }
+    if (mode !== 'tuto' && Core.echec(E, E.tour)) Sons.tension();
     if (mode === 'local' && vuPar !== E.tour) { await attend(vuPar < 0 ? .1 : .7); if (E !== P) return; await rideau(E.tour); if (E !== P) return; }
     if (E.tour === cote) { verrou = false; affiche(); marquer(); if (Core.menaces(E, cote).length) Sons.jouer('echec'); return; }
     if (sort || Core.echec(E, E.tour)) { if (E.n !== crie) annonce('Échec !'); crie = E.n; } affiche(); let coup;
@@ -488,7 +489,7 @@ function duel() { // commence le duel en cours de la partie ; la couleur est tir
   mode = 'solo'; noir = course.noir = force ?? Math.random() < .5; ecris(CLE, course); installe(Core.nouveau({ roi: course.roi, deck: course.deck, noir, reliques: course.reliques, graine: course.graine + course.roi * 101 }), 0, ROIS[course.roi].nom, noir ? 'Tu joues les noirs : il commence' : 'Tu joues les blancs : à toi de commencer');
 }
 function installe(partieNeuve, bas, titre, sousTitre) { // pose une partie toute neuve sur la table ; `bas` : camp en bas de l'écran
-  E = partieNeuve; fermeRideau();
+  E = partieNeuve; fermeRideau(); Sons.ambiance('duel');
   for (const v of vues.values()) scene.remove(v.g); vues.clear(); for (const l of cimetiere) { l.forEach(v => scene.remove(v.g)); l.length = 0; } range(0); range(1); nMain = 0; dernier = []; carte = null; choisie = -1; verrou = true;
   crie = 0; dernEmote = -9; for (const P of [...persos, ...miennes]) P.mime = null; tourne(bas);
   $('accueil').classList.add('cache'); $('choix').classList.add('cache'); $('jeu').classList.remove('cache'); $('menu').classList.remove('cache'); affiche(); annonce(titre, sousTitre);
@@ -599,8 +600,8 @@ cv.onpointerleave = () => { survol = -1; bulle(); };
 cv.onpointerup = e => { const g = glisse; glisse = null; if (loupe) return baisse(); if (!g || g.loin) return; if (g.b === 2) return E && !verrou && annule(); if (!E || $('jeu').classList.contains('cache')) return; const i = caseSous(e); survol = i; clicCase(i); };
 cv.addEventListener('wheel', e => { vueC.z = Math.max(.6, Math.min(1.35, vueC.z * (1 + Math.sign(e.deltaY) * .06))); }, { passive: true });
 addEventListener('keydown', e => { if (e.key === 'Escape' && !$('quitter').classList.contains('cache')) return reste(); if (!E || verrou) return; if (e.key === 'Escape') { baisse(); annule(); } else if (e.key >= '1' && e.key <= '6' && E.j[cote].main[e.key - 1]) prendCarte(e.key - 1); });
-const majSon = () => { $('son').classList.toggle('muet', !!reg.muet); $('son').setAttribute('aria-label', reg.muet ? 'Remettre le son' : 'Couper le son'); Sons.muet = reg.muet; };
-$('son').onclick = () => { reg.muet = !reg.muet; ecris(REGLAGES, reg); Sons.lance(); majSon(); Sons.jouer('choix'); };
+const majSon = () => { const n = reg.muet ? 2 : reg.musique ? 0 : 1, b = $('son'); b.classList.toggle('muet', n === 2); b.classList.toggle('sansM', n === 1); b.querySelector('span').textContent = ['Musique', 'Son', 'Muet'][n]; b.setAttribute('aria-label', ['Musique et bruitages. Appuyer pour couper la musique', 'Bruitages seuls. Appuyer pour tout couper', 'Tout est coupé. Appuyer pour tout remettre'][n]); Sons.muet = reg.muet; Sons.musique = n === 0; }; // trois états : tout, bruitages seuls, rien
+$('son').onclick = () => { if (reg.muet) Object.assign(reg, { muet: false, musique: true }); else if (reg.musique) reg.musique = false; else reg.muet = true; ecris(REGLAGES, reg); Sons.lance(); majSon(); Sons.jouer('choix'); };
 $('vueB').onclick = () => { const haut = vueC.h < 1.3; Object.assign(vueC, { a: 0, h: haut ? 1.45 : .78, z: 1 }); };
 $('passe').onclick = () => { if (!verrou) fais({ k: 'passe' }); };
 const fermeTout = () => { if (E && gele) devoile(); E = null; verrou = true; carte = null; choisie = -1; baisse(); efface(); dire(''); bulle(); fermeRideau(); tient(); for (const k of ['jeu', 'menu', 'choix', 'paquet', 'salon', 'regle', 'quitter']) $(k).classList.add('cache'); };
@@ -612,7 +613,7 @@ $('reste').onclick = () => { Sons.jouer('choix'); reste(); }; $('pars').onclick 
  $('aDeux').onclick = () => { Sons.lance(); aDeux(); }; $('enLigne').onclick = () => { Sons.lance(); salon(); };
 $('aide').onclick = () => { Sons.jouer('carte'); $('accueil').classList.add('cache'); $('regle').classList.remove('cache'); }; $('compris').onclick = () => { $('regle').classList.add('cache'); accueil(); };
 $('commencer').onclick = () => { Sons.lance(); nouvelle(); }; $('reprendre').onclick = () => { Sons.lance(); course = lis(CLE); if (!course.gagne) return duel(); $('accueil').classList.add('cache'); butin(); };
-function accueil() {
+function accueil() { Sons.ambiance('menu');
   const c = lis(CLE), mot = (id, t) => { $(id).querySelector('small').textContent = t; }; $('reprendre').classList.toggle('cache', !c); if (c) mot('reprendre', ROIS[c.roi].nom); if (niveau.n) mot('rapide', 'Niveau ' + niveau.c); $('tuto').classList.toggle('sobre', !!(c || niveau.n || lis(CLE_T))); $('accueil').classList.remove('cache'); eventaille();
 }
 function eventaille() { // les modes en éventail, ou droits sur trois colonnes au téléphone

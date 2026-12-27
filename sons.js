@@ -51,6 +51,8 @@ const Sons = (() => {
     bravo: [.05, () => pris('main', .8)],
     rireS: [.3, loin(() => pris('rireS', 1))],
     rireB: [.3, () => pris('rireB', 1)],
+    rireP: [.3, () => pris('rireB', .9, .82)], // le Fermier : le même rire, plus lent et plus grave
+    rireF: [.3, loin(() => pris('rireS', 1, 1.3))], // le Fou : aigu et nerveux
     lancer: [.12, () => pris('toile1', .5, 1.15)],
     plante: [.05, () => { pris('lame', 1); pris('toc', .6, .8); }],
     envol: [.3, () => pris('toile2', .5, .85)],
@@ -87,7 +89,7 @@ const Sons = (() => {
     perdu: [.5, loin(() => { pris('peau', 1, .8); pris('cor', .7, .7, .1); pris('cor', .7, .56, 1.3); pris('peau', 1, .7, 1.3); })],
   };
   // Mélange : 2 = effet principal, 0 = accompagnement, 1 = le reste. Un effet principal fait baisser ce qui l'est moins ; un accompagnement se tait sous un effet principal ou juste après un autre son ; quatre sons à la fois au plus
-  const RANG = {}; 'sceau rayon tourbillon pics bulles dome canon tambour balai bourrasque miroir croa sous ronces meche rouleau poing bravo rireS rireB prise bloque ennemi pus glace foudre boum seisme mur echec enseigne gagne trouve perdu'.split(' ').forEach(n => { RANG[n] = 2; }); 'pouf crepite etincelles impact runes comete lancer envol'.split(' ').forEach(n => { RANG[n] = 0; });
+  const RANG = {}; 'sceau rayon tourbillon pics bulles dome canon tambour balai bourrasque miroir croa sous ronces meche rouleau poing bravo rireS rireB rireP rireF prise bloque ennemi pus glace foudre boum seisme mur echec enseigne gagne trouve perdu'.split(' ').forEach(n => { RANG[n] = 2; }); 'pouf crepite etincelles impact runes comete lancer envol'.split(' ').forEach(n => { RANG[n] = 0; });
   let voix = []; const baisse = (v, k, t) => { if (v.vol <= k) return; v.vol = k; v.gain.cancelScheduledValues(t); v.gain.setTargetAtTime(k, t, .05); };
   const joue = (n, s, t, duree) => {
     const r = RANG[n] ?? 1; voix = voix.filter(v => v.fin > t && v.vol > .1); const autres = voix.filter(v => v.nom !== n);

@@ -8,6 +8,7 @@ const CAMPS = [{ a: '#FFF8E8', b: '#E6D5B2', d: '#B8372F', e: '#F0BC42' }, { a: 
 const col = new THREE.Color(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), eu = new THREE.Euler();
 class Forme {
   constructor() { this.p = []; this.teintes = []; this.rep = []; }
+  tri(coul, n) { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: n * 9 }, (_, i) => i % 7), 3)); return this.pose(q, coul, 0, 0, 0); } // n triangles à placer plus tard
   dans(x, y, z, k, ry, f, rx = 0, rz = 0) { this.rep.push(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(k, k, k))); f(this); this.rep.pop(); return this; }
   pose(geo, coul, x, y, z, rot, sx = 1, sy = 1, sz = 1) {
     const g = geo.index ? geo.toNonIndexed() : geo; m4.compose(new THREE.Vector3(x, y, z), q.setFromEuler(eu.set(...(rot || [0, 0, 0]))), new THREE.Vector3(sx, sy, sz)); g.applyMatrix4(m4);
@@ -99,18 +100,21 @@ const T = {
   dos: F(g => g.b('papier', 0, 0, 0, 1, .02, 1.44)), flamme: F(g => g.c('feu', 0, 0, 0, .06, .1, .1, 6).c('feu', 0, .1, 0, .1, .01, .3, 6)), coeur: F(g => g.c('flamme', 0, .02, 0, .05, .01, .2, 5)),
 };
 
-// --- Le sorcier, de l'autre côté de la table : bord de table en z = 0, plateau en y = 0, tourné vers +z. Robe, tête et mains à part
-const NUIT = '#2b2350', NUITC = '#3b3170', NUITO = '#1d1738', FILET = '#d9a336', OMBRE = '#07050d';
+// --- Les personnages, de l'autre côté de la table : bord de table en z = 0, plateau en y = 0, tournés vers +z. Même format pour tous :
+// { robe, cou (facultatif : autour du cou, ne bouge pas avec la tête), capuche (la tête), yeux, mains, doigt, poings, manche, arme (ce qu'il lance), magie, rire }. La tête est réduite à `KT` (game.js) et posée haut : des épaules étroites et un long cou, sinon ils font trapus
+const VIOLET = '#4d2f86', VIOLETO = '#3c2370', FILET = '#d9a336', OMBRE = '#07050d';
 const anneau = (y, rx, rz, z = 0, plis = 0, n = 26, d = 0) => Array.from({ length: n }, (_, i) => { const a = i / n * 6.2832, k = 1 + (i % 2 ? -plis : plis); return [Math.sin(a) * rx * k, y + d * Math.cos(a), z + Math.cos(a) * rz * k]; });
 const losange = (g, c, x, y, z, k, rx = 0) => g.b(c, x, y, z, .16 * k, .16 * k, .05, [rx, 0, Math.PI / 4]);
-const robe = g => {
-  g.loft(k => k === 1 ? FILET : [NUITO, 0, NUIT, NUITC, NUIT, NUITO][k], [anneau(2.35, .5, .42, -1), anneau(1.95, .9, .66, -1, .02), anneau(1.86, .97, .72, -1, .02), anneau(1.35, 1.9, 1, -1.1, .05), anneau(.4, 2.25, 1.15, -1.2, .06), anneau(-1.6, 2.2, 1.2, -1.3, .07), anneau(-6, 2.7, 1.7, -1.4, .08)]);
-  // Pèlerine courte par-dessus, bordée d'or, brodée de losanges
-  g.loft(k => k === 2 ? FILET : k === 3 ? NUITO : NUITC, [anneau(2.1, .8, .62, -.98, .02), anneau(1.6, 1.65, 1, -1.05, .05), anneau(.72, 2.2, 1.25, -1.1, .07), anneau(.6, 2.24, 1.28, -1.1, .07), anneau(.62, 2.05, 1.12, -1.1, .07)]);
-  for (let i = -3; i <= 3; i++) { const a = i * .3; g.dans(Math.sin(a) * 2.05, 1, -1.1 + Math.cos(a) * 1.2, 1, a, h => { losange(h, FILET, 0, 0, 0, 1.2, -.35); losange(h, '#5fd0c0', 0, .03, .03, .55, -.35); }); }
-  // Étole, ceinture, fermoir et pendentif
-  for (const s of [-1, 1]) g.t('#6b2138', s * .38, -2.6, .03, .46, 3.4, .12, .3, .1, [-.05, 0, 0]).b(FILET, s * .2, -2.6, .1, .05, 3.35, .06, [-.05, 0, 0]).b(FILET, s * .6, -2.6, .1, .05, 3.3, .06, [-.05, 0, 0]);
-  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) g.s(FILET, s * (.38 + i * .2), 1.32 + i * .1, .08 - i * .09, .075);
+// Un bourrelet d'étoffe enroulé en anneau autour du cou
+const boudin = (g, c, y, z, rx, rz, R, pente = 0, ph = 0) => g.loft(c, Array.from({ length: 19 }, (_, k) => { const a = k / 18 * 6.2832, r = R * (1 + .13 * Math.sin(a * 5 + ph)), u = Math.sin(a), v = Math.cos(a), h = y + v * pente + .05 * Math.sin(a * 3 + ph); return Array.from({ length: 7 }, (_, i) => { const b = i / 7 * 6.2832; return [u * (rx + Math.cos(b) * r), h + Math.sin(b) * r * .85, z + v * (rz + Math.cos(b) * r)]; }); }));
+// Un bras : il naît dans le buste (`p[0]`, qui ne bouge jamais), passe par l'épaule, le coude, le bord de la manche. Aucune pièce rapportée à l'épaule : c'est l'étoffe elle-même qui tourne
+const manche = (r, c, o, bord = [1.91, .4, 1.12], coude = [2.05, .76, -.42]) => ({ c, r, n: 12, p: [[.5, 1.4, -.64], [1.12, 1.27, -.64], [1.62, 1.05, -.56], coude, ...[.34, .58, .78, .92].map(k => coude.map((v, i) => v + (bord[i] - v) * k)), bord, [1.93, .42, 1.02], [2.05, .46, .5]], ...o });
+// Un buste penché vers la table : le haut s'avance sous la tête, sinon elle flotte devant le corps vue de profil. [hauteur, demi-largeur, demi-épaisseur, avancée]
+const BUSTE = [[1.92, .36, .34, -.36], [1.76, .74, .54, -.42], [1.5, 1.12, .7, -.54], [1.1, 1.28, .82, -.7], [.5, 1.32, .88, -.85], [-1, 1.42, 1, -1], [-6, 2, 1.4, -1.2]], buste = (plis, k = 1) => BUSTE.map(([y, x, z, a]) => anneau(y, x * k, z * k, a, plis));
+const robe = g => { // violet uni : les bandes alternées faisaient pyjama
+  g.loft(VIOLET, buste(.04));
+  g.loft(k => k === 2 ? FILET : k === 3 ? VIOLETO : VIOLET, [anneau(1.9, .5, .44, -.38, .02), anneau(1.62, 1.02, .7, -.48, .04), anneau(1.04, 1.44, .96, -.68, .06), anneau(.92, 1.48, .99, -.7, .06), anneau(.94, 1.3, .84, -.7, .06)]); // pèlerine bordée d'or
+  for (const s of [-1, 1]) g.t('#6b2138', s * .32, -2.6, .16, .4, 3.7, .12, .26, .1, [-.04, 0, 0]).b(FILET, s * .16, -2.6, .23, .05, 3.6, .06, [-.04, 0, 0]).b(FILET, s * .5, -2.6, .23, .05, 3.55, .06, [-.04, 0, 0]); // étole : les bijoux restent au centre, un bras ne peut pas les traverser
 };
 const capucheDe = (T, perle, visage) => g => { // tunnel d'étoffe : le visage n'est qu'une ombre, avec deux lueurs (YEUX, matière lumineuse)
   const N = 16, arche = (z, w, h, y, pointe = 0) => Array.from({ length: N }, (_, i) => { const a = i / N * 6.2832, c = Math.cos(a), s = Math.sin(a); return [s * w * (c < 0 ? 1 + c * .12 : 1 - c * c * .1), y + c * h + (c > .85 ? pointe : 0), z + (c > 0 ? c * .28 : c * .1) * (z > .3 ? 1 : 0)]; });
@@ -120,48 +124,126 @@ const capucheDe = (T, perle, visage) => g => { // tunnel d'étoffe : le visage n
   for (const s of [-1, 1]) { g.l(T[0], [s * .5, 1.24, .55], [s * .95, .75, -.45], .05, .02, 4).l(T[0], [s * 1.2, .1, .6], [s * 1.12, -.35, -.5], .05, .02, 4); for (let i = 0; i < 4; i++) { const a = .55 + i * .5; if (perle) g.s(perle, s * Math.sin(a) * 1.09, Math.cos(a) * 1.31 - .02, 1.1 + Math.max(0, Math.cos(a)) * .28, .05); } }
   visage(g);
 };
-const barbe = g => { // naît dans l'ombre, puis passe par-dessus le bord de la capuche (z = 1.1) sans jamais le couper
-  g.loft(k => ['#5d5866', '#8d8894', '#a7a2ac', '#c9c5cc', '#a7a2ac'][k], [anneau(-.5, .4, .15, .6, .08, 12), anneau(-.84, .46, .17, .92, .1, 12), anneau(-1.08, .42, .13, 1.3, .1, 12), anneau(-1.4, .54, .17, 1.38, .13, 12), anneau(-1.66, .27, .14, 1.38, .1, 12), anneau(-1.95, .02, .02, 1.34, 0, 12)]); g.c(FILET, 0, -1.7, 1.38, .25, .27, .1, 8);
+const barbe = g => { // des mèches épaisses qui se chevauchent, une moustache, un nez et des sourcils : une seule masse plate ne se lisait pas comme une barbe
+  const M = ['#d6d2dd', '#bdb8c6', '#efecf3', '#a8a3b3'];
+  g.tube(k => k < 1 ? M[3] : M[1], [[0, -.42, .62], [0, -.82, 1], [0, -1.25, 1.36], [.05, -1.72, 1.46], [-.04, -2.2, 1.42], [.08, -2.66, 1.32]], [.3, .42, .47, .4, .26, .02], 8);
+  for (const s of [-1, 1]) {
+    g.tube(k => k < 1 ? M[3] : M[0], [[s * .3, -.4, .62], [s * .46, -.82, 1.02], [s * .46, -1.28, 1.4], [s * .36, -1.76, 1.56], [s * .28, -2.12, 1.52], [s * .44, -2.36, 1.62]], [.2, .3, .31, .24, .14, .015], 7);
+    g.tube(k => k < 1 ? M[3] : M[1], [[s * .56, -.12, .5], [s * .68, -.55, .86], [s * .72, -1.02, 1.2], [s * .66, -1.42, 1.34], [s * .8, -1.76, 1.4]], [.13, .23, .24, .17, .015], 7);
+    g.tube(M[2], [[s * .02, -.3, 1.06], [s * .24, -.36, 1.24], [s * .52, -.6, 1.38], [s * .7, -.94, 1.5], [s * .9, -.96, 1.56]], [.1, .17, .17, .1, .015], 6); // moustache
+    g.tube(M[2], [[s * .12, .2, .72], [s * .36, .32, .74], [s * .64, .2, .6]], [.05, .085, .015], 5);
+  }
+  g.tube(M[2], [[-.1, -.95, 1.42], [-.12, -1.4, 1.76], [-.06, -1.85, 1.8], [.1, -2.18, 1.74]], [.1, .2, .15, .015], 6).s('#a98a78', 0, -.12, .98, .17, .8, 1.35, 1).c(FILET, .02, -2.1, 1.43, .29, .31, .13, 8);
 };
-// La tête occupe le haut du buste : tout ce qui remonterait dans la capuche est repoussé derrière elle
-const creuse = geo => { const a = geo.attributes.position; for (let i = 0; i < a.count; i++) if (Math.abs(a.getX(i)) < 1.02 && a.getY(i) > .8 && a.getZ(i) > -.85) a.setZ(i, -.85); geo.computeVertexNormals(); return geo; };
-const main = (s, CHAIR = '#b9a58f', CHAIRO = '#9c8873', gant = '', pointe = 0) => g => { // main droite si s = 1 : paume, quatre doigts en trois phalanges, pouce, bagues. Poignet en (0, 0, 0)
-  g.tube(CHAIR, [[0, .06, -.6], [0, .05, -.1], [0, .02, .25], [0, -.03, .55]], [.24, .22, .3, .12], 8).t(CHAIR, 0, -.12, .42, .56, .24, .66, .46, .56); for (let i = 0; i < 4; i++) { const x = (-.21 + i * .14) * s, l = [.8, .98, 1, .86][i], e = (i - 1.5) * .05 * s; const p = pointe > 1 || (pointe && i) ? [[x, .06, .68], [x, .13, .98], [x, -.1, 1.02], [x, -.2, .78]] : pointe ? [[x, .06, .68], [x, .08, 1.08], [x, .07, 1.45], [x, .05, 1.78]] : [[x, .06, .68], [x + e, .17, .68 + l * .36], [x + e * 1.8, .1, .68 + l * .72], [x + e * 2.2, -.07, .68 + l]]; for (let j = 0; j < 3; j++) g.l(j % 2 ? CHAIRO : CHAIR, p[j], p[j + 1], .085 - j * .012, .078 - j * .014, 6).s(CHAIR, ...p[j + 1], .075 - j * .012); g.s(CHAIR, x, .1, .68, .1, 1, .8, 1).b('#ded2bd', p[3][0], p[3][1] + .015, p[3][2], .08, .03, .09, [.5, 0, 0]); if (!gant && (i === 1 || (i === 2 && s > 0))) g.l(FILET, [x + e * .4, .12, .8], [x + e * .6, .14, .87], .115, .115, 8).s(i === 1 ? '#ff5a4a' : '#5fd0c0', x + e * .5, .27, .84, .075); }
-  g.l(CHAIR, [-s * .22, .02, .22], [-s * .48, .08, .5], .11, .1, 6).l(CHAIRO, [-s * .48, .08, .5], [-s * .5, -.02, .82], .095, .075, 6).c(gant || '#6b2138', 0, -.2, -.42, .29, .27, .26, 8, [Math.PI / 2, 0, 0]);
-  if (gant) { g.t(gant, 0, -.14, .36, .6, .3, .74, .5, .6).tube(gant, [[0, .06, -.62], [0, .05, -.1], [0, .03, .26], [0, -.02, .46]], [.29, .27, .34, .2], 8); for (let i = 0; i < 4; i++) g.b('ferC', (-.21 + i * .14) * s, .14, .62, .09, .07, .09); }
+const main = (s, CHAIR = '#b9a58f', CHAIRO = '#9c8873', gant = '', pointe = 0, { bagues = !gant, ongle = '#ded2bd' } = {}) => g => { // main droite si s = 1 : paume, quatre doigts en trois phalanges, pouce, bagues. Poignet en (0, 0, 0)
+  g.tube(gant || CHAIR, [[0, .055, -.46], [0, .05, -.1], [0, .02, .25], [0, -.03, .55]], [.24, .22, .3, .12], 8).t(gant || CHAIR, 0, -.12, .42, .56, .24, .66, .46, .56); for (let i = 0; i < 4; i++) { const x = (-.21 + i * .14) * s, l = [.8, .98, 1, .86][i], e = (i - 1.5) * .05 * s; const p = pointe > 1 || (pointe && i) ? [[x, .06, .68], [x, .13, .98], [x, -.1, 1.02], [x, -.2, .78]] : pointe ? [[x, .06, .68], [x, .08, 1.08], [x, .07, 1.45], [x, .05, 1.78]] : [[x, .06, .68], [x + e, .17, .68 + l * .36], [x + e * 1.8, .1, .68 + l * .72], [x + e * 2.2, -.07, .68 + l]]; for (let j = 0; j < 3; j++) g.l(j % 2 ? CHAIRO : CHAIR, p[j], p[j + 1], .085 - j * .012, .078 - j * .014, 6).s(CHAIR, ...p[j + 1], .075 - j * .012); g.s(CHAIR, x, .1, .68, .1, 1, .8, 1).b(ongle, p[3][0], p[3][1] + .015, p[3][2], .08, .03, .09, [.5, 0, 0]); if (bagues && (i === 1 || (i === 2 && s > 0))) g.l(FILET, [x + e * .4, .12, .8], [x + e * .6, .14, .87], .115, .115, 8).s(i === 1 ? '#ff5a4a' : '#5fd0c0', x + e * .5, .27, .84, .075); }
+  g.l(CHAIR, [-s * .22, .02, .22], [-s * .48, .08, .5], .11, .1, 6).l(CHAIRO, [-s * .48, .08, .5], [-s * .5, -.02, .82], .095, .075, 6);
+  if (gant) { g.t(gant, 0, -.14, .36, .6, .3, .74, .5, .6).tube(gant, [[0, .055, -.47], [0, .05, -.1], [0, .03, .26], [0, -.02, .46]], [.29, .27, .34, .2], 8); for (let i = 0; i < 4; i++) g.b('ferC', (-.21 + i * .14) * s, .14, .62, .09, .07, .09); }
 };
-const SORCIER = { robe: creuse(F(robe)), capuche: F(capucheDe([NUITO, NUIT, NUITC, FILET], '#5fd0c0', barbe)), yeux: F(g => { for (const s of [-1, 1]) g.s('#8ff5e2', s * .3, .06, .5, .085, 1.5, .55, .5); }), mains: [F(main(-1)), F(main(1))], doigt: F(main(1, undefined, undefined, '', 1)), poings: [-1, 1].map(s => F(main(s, undefined, undefined, '', 2))), manche: { c: [NUIT, NUITC, NUIT, NUITC, NUIT, NUITC, FILET, NUITO, OMBRE], p: [[1.35, 1.35, -1.25], [1.95, .95, -1.05], [2.3, .72, -.4], [2.22, .64, .1], [2.12, .57, .48], [2.02, .49, .8], [1.95, .43, 1], [1.91, .4, 1.12], [1.93, .42, 1.02], [2.05, .46, .5]], r: [.5, .72, .64, .55, .49, .45, .45, .47, .4, .15], n: 12, poignet: '#6b2138', dessous: ['#54182b', '#3d1020'], large: 1.3 } };
+const jeuMains = (a, b, gant, o) => ({ mains: [-1, 1].map(s => F(main(s, a, b, gant, 0, o))), doigt: F(main(1, a, b, gant, 1, o)), poings: [-1, 1].map(s => F(main(s, a, b, gant, 2, o))) });
+const SORCIER = { robe: F(robe), capuche: F(capucheDe([VIOLET, VIOLET, VIOLET, FILET], '#5fd0c0', barbe)), yeux: F(g => { for (const s of [-1, 1]) g.s('#8ff5e2', s * .3, .06, .62, .085, 1.5, .55, .5); }), ...jeuMains(), magie: true, rire: 'rireS', menton: .32,
+  manche: manche([.3, .42, .46, .47, .46, .45, .45, .45, .47, .4, .15], [VIOLET, VIOLET, VIOLET, VIOLET, VIOLET, VIOLET, VIOLET, FILET, VIOLETO, OMBRE], { poignet: '#6b2138', dessous: ['#54182b', '#3d1020'], large: 1.3 }) };
 
-// --- Le brigand : même capuche profonde, mais cuir usé, foulard rouge sur le nez, couteaux en bandoulière et gants cloutés
+// --- Le brigand : même capuche profonde, mais cuir usé, foulard rouge enroulé autour du cou, couteaux en bandoulière et gants cloutés
 const LIN = '#3f4a2c', LINC = '#55613a', LINO = '#28301d', CUIR = '#6b4427', CUIRO = '#472c19', SANG = '#a8332a', SANGO = '#7c221d';
-const veste = g => {
-  g.loft(k => [CUIRO, CUIR, CUIR, CUIRO, CUIR, CUIRO][k], [anneau(1.96, .3, .3, -1), anneau(1.95, 1, .7, -1, .01), anneau(1.45, 1.85, 1.02, -1.05, .02), anneau(.5, 1.95, 1.1, -1.15, .02), anneau(-.6, 1.75, 1.05, -1.2, .03), anneau(-1.8, 2, 1.2, -1.3, .05), anneau(-6, 2.4, 1.6, -1.4, .06)]);
-  // Cape déchirée : bord en dents irrégulières
-  const dents = anneau(.35, 2.35, 1.3, -1.2, .04).map(([x, y, z], i) => [x, y + (z > -.35 ? .75 : 0) - (i % 2 ? .3 + (i * 7 % 5) * .1 : 0), z]); g.loft(k => [LINO, LINC, LIN][k], [anneau(2.15, .75, .6, -1, .02), anneau(1.75, 1.6, .98, -1.08, .05), anneau(1.2, 2.2, 1.2, -1.15, .06).map(([x, y, z]) => [x, y + (z > -.35 ? .28 : 0), z]), dents]);
-  // Épaulières de cuir en écailles, clous de fer
-  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { g.dans(s * (1.55 + i * .26), 1.72 - i * .24, -1, 1, 0, h => { h.s(i % 2 ? CUIRO : CUIR, 0, 0, 0, .66 - i * .03, .85, .42, 1.05, 1); for (let j = -1; j <= 1; j++) h.s('ferC', s * .3, .2, j * .32, .06); }, 0, -s * (.35 + i * .2)); }
-  // Baudriers croisés, boucle d'or, couteaux de lancer
-  for (const s of [-1, 1]) g.dans(0, .7, .02, 1, 0, h => { h.b(s > 0 ? '#8a5a30' : CUIRO, 0, -1.7, s * .04, .34, 3.4, .1); if (s > 0) for (let i = 0; i < 4; i++) h.dans(0, -.75 + i * .52, .12, 1, 0, k => k.t('ferC', 0, -.02, 0, .04, .34, .04, .13, .05, [0, 0, Math.PI / 2]).b('noir', .2, .08, 0, .26, .1, .1).s('or', .36, .13, 0, .07)); }, -.05, s * .72);
-  g.c('or', 0, .5, .12, .24, .24, .08, 8, [Math.PI / 2, 0, 0]).c(CUIRO, 0, .5, .15, .14, .14, .08, 8, [Math.PI / 2, 0, 0]);
-  // Sa dague, plantée dans la table
-  g.dans(-2.75, 0, 1.55, 1, .5, h => { h.t('ferC', 0, -.1, 0, .05, .95, .02, .24, .06).b('or', 0, .85, 0, .56, .1, .16).c('#5a2a1c', 0, .95, 0, .07, .08, .42, 7).s('rouge', 0, 1.44, 0, .12); for (let i = 0; i < 3; i++) h.c('or', 0, 1.02 + i * .12, 0, .088, .088, .03, 7); }, -.16, .2);
-};
-const foulard = g => { // le masque reste dans l'ombre de la capuche ; dessous, l'étoffe est enroulée autour du cou, avec sa pointe de bandana et son nœud
-  // Vu d'en haut, un bord droit paraît creusé et le masque fait un sourire : il monte donc en pointe sur le nez, tombe sur les joues, et descend jusqu'au bord de la capuche sans laisser de vide
-  const nez = (y, rx, rz, z, h) => anneau(y, rx, rz, z, .03, 16).map(([a, b, c]) => [a, b + (c > z ? h * (.45 - Math.min(1, Math.abs(a) / .7)) : -h * .55), c]);
-  g.loft(k => [OMBRE, SANG, '#c9453a', SANG, '#bd4236'][k], [anneau(-.3, .1, .1, .3, 0, 16), nez(-.2, .86, .3, .5, .62), nez(-.4, .86, .42, .5, .45), nez(-.72, .76, .44, .56, .2), anneau(-.98, .6, .3, .74, .05, 16), anneau(-1.13, .42, .2, .84, .03, 16)]);
-  const tour = (y, z, w, R, c) => g.tube(k => c[k % 2], [[-w, y + .3, -.15], [-w * .92, y + .2, .35], [-w * .62, y + .07, .86], [-w * .22, y, z], [w * .22, y - .02, z], [w * .62, y + .07, .86], [w * .92, y + .2, .35], [w, y + .3, -.15]], [.12, .9, 1.04, .96, 1.04, .96, .9, .12].map(v => v * R), 7);
-  tour(-1.86, 1.06, 1.1, .2, [SANGO, SANG]); tour(-1.57, 1.13, 1.06, .21, [SANG, '#bd4236']); tour(-1.7, .72, .95, .2, [SANGO, SANGO]);
-  // Pointe triangulaire, trois plis, ourlet clair
-  const P = [[-.74, -1.7, 1.12], [-.36, -1.74, 1.34], [0, -1.72, 1.4], [.36, -1.74, 1.34], [.74, -1.7, 1.12]], bas = [[-.4, -2.0, 1.3], [-.2, -2.08, 1.4], [0, -2.18, 1.42], [.2, -2.08, 1.4], [.4, -2.0, 1.3]], av = (l, d) => l.map(([x, y, z]) => [x, y, z + d]);
-  const pan = (c, a, b) => g.loft(c, [[...av(a, .05), ...av(a, -.02).reverse()], [...av(b, .05), ...av(b, -.02).reverse()]]); pan('#bd4236', P, bas); pan('creme', bas, bas.map(([x, y, z]) => [x * .88, y - .06, z]));
-  for (const [x, y, z] of [[-.4, -1.82, 1.37], [0, -1.86, 1.47], [.4, -1.82, 1.37], [-.2, -1.97, 1.42], [.2, -1.97, 1.42]]) g.s('creme', x, y, z, .045);
-  // Nœud sur le côté et ses deux bouts
-  g.s(SANG, .98, -1.62, .62, .2, 1, .9, 1).t(SANGO, 1.06, -2.02, .74, .2, .4, .07, .09, .06, [-.25, 0, .3]).t('#bd4236', .9, -2.04, .84, .2, .42, .07, .09, .06, [-.2, 0, -.12]);
-  g.l(LINC, [1.12, .5, .1], [1.62, 1.85, -.75], .03, .02, 5).loft(k => k ? '#c9452f' : '#e08a3a', [[[1.2, .8, 0], [1.24, .82, .02], [1.2, .84, 0]], [[1.2, 1.5, -.25], [1.6, 1.35, -.45], [1.38, 1.4, -.6]], [[1.62, 1.95, -.8], [1.64, 1.95, -.82], [1.62, 1.95, -.84]]]);
-};
-const BRIGAND = { robe: creuse(F(veste)), capuche: F(capucheDe([LINO, LIN, LINC, '#8a5a30'], '', foulard)), yeux: F(g => { for (const s of [-1, 1]) g.pose(new THREE.IcosahedronGeometry(.09, 0), '#ffb13d', s * .3, .14, .56, [0, 0, s * .32], 1.9, .5, .5); }), mains: [F(main(-1, '#c98f68', '#a87250', CUIRO)), F(main(1, '#c98f68', '#a87250', CUIRO))], doigt: F(main(1, '#c98f68', '#a87250', CUIRO, 1)), poings: [-1, 1].map(s => F(main(s, '#c98f68', '#a87250', CUIRO, 2))), manche: { c: [LINO, LIN, LINC, LIN, 'creme', CUIR, CUIRO, OMBRE, OMBRE], p: [[1.3, 1.35, -1.2], [1.95, .95, -1.05], [2.25, .68, -.45], [2.2, .62, .15], [2.1, .5, .48], [2.07, .49, .56], [1.98, .44, .85], [1.9, .4, 1.1], [1.91, .4, 1.06], [1.99, .42, .8]], r: [.5, .66, .56, .5, .52, .5, .45, .42, .34, .15], n: 10, poignet: CUIRO, dessous: [CUIRO, '#33200f'] } };
 const DAGUE = F(g => g.t('ferC', 0, .1, 0, .16, .62, .05, .02, .02).b('or', 0, .06, 0, .3, .06, .09).c('#5a2a1c', 0, -.2, 0, .045, .05, .26, 6).s('rouge', 0, -.24, 0, .07));
+const veste = g => {
+  g.loft(k => [CUIRO, CUIR, CUIR, CUIR, CUIRO, CUIRO][k], buste(.02));
+  const dents = anneau(.6, 1.52, 1, -.8, .04).map(([x, y, z], i) => [x, y + (z > -.1 ? .8 : 0) - (i % 2 ? .3 + (i * 7 % 5) * .1 : 0), z]); g.loft(LIN, [anneau(1.96, .44, .4, -.36, .02), anneau(1.72, .84, .6, -.45, .03), anneau(1.36, 1.28, .84, -.62, .05).map(([x, y, z]) => [x, y + (z > -.1 ? .22 : 0), z]), dents]); // cape déchirée
+  for (const s of [-1, 1]) g.dans(0, .7, .13, 1, 0, h => { h.b(s > 0 ? '#8a5a30' : CUIRO, 0, -1.5, s * .03, .28, 2.45, .1); if (s > 0) for (let i = 0; i < 3; i++) h.dans(0, -.75 + i * .48, .12, 1, 0, k => k.t('ferC', 0, -.02, 0, .04, .3, .04, .12, .05, [0, 0, Math.PI / 2]).b('noir', .18, .08, 0, .22, .1, .1).s('or', .32, .13, 0, .06)); }, .02, s * .62);
+  g.c('or', 0, .5, .24, .22, .22, .08, 8, [Math.PI / 2, 0, 0]).c(CUIRO, 0, .5, .27, .13, .13, .08, 8, [Math.PI / 2, 0, 0]);
+  g.dans(-2.9, 0, 1.6, 1.05, .5, h => { h.t('ferC', 0, -.1, 0, .05, .95, .02, .24, .06).b('or', 0, .85, 0, .56, .1, .16).c('#5a2a1c', 0, .95, 0, .07, .08, .42, 7).s('rouge', 0, 1.44, 0, .12); for (let i = 0; i < 3; i++) h.c('or', 0, 1.02 + i * .12, 0, .088, .088, .03, 7); }, -.16, .2); // sa dague, plantée dans la table
+};
+const masque = g => { // le masque reste dans l'ombre de la capuche. Vu d'en haut, un bord droit fait un sourire : il monte en pointe sur le nez et tombe sur les joues
+  const nez = (y, rx, rz, z, h) => anneau(y, rx, rz, z, .03, 16).map(([a, b, c]) => [a, b + (c > z ? h * (.45 - Math.min(1, Math.abs(a) / .7)) : -h * .55), c]);
+  g.loft(k => [OMBRE, SANG, SANG, SANG, SANGO][k], [anneau(-.3, .1, .1, .3, 0, 16), nez(-.2, .86, .3, .5, .62), nez(-.4, .86, .42, .5, .45), nez(-.72, .76, .44, .56, .2), anneau(-.98, .6, .3, .74, .05, 16), anneau(-1.2, .42, .2, .8, .03, 16)]);
+  g.l(LINC, [1.12, .5, .1], [1.62, 1.75, -.75], .03, .02, 5).loft(k => k ? '#c9452f' : '#e08a3a', [[[1.2, .8, 0], [1.24, .82, .02], [1.2, .84, 0]], [[1.2, 1.4, -.25], [1.6, 1.25, -.45], [1.38, 1.3, -.6]], [[1.62, 1.85, -.8], [1.64, 1.85, -.82], [1.62, 1.85, -.84]]]);
+};
+const echarpe = g => { // une seule étoffe : un tour de cou, qui retombe et rentre dans la veste, et un bout libre
+  g.loft(k => k < 2 ? SANG : SANGO, [anneau(1.66, .92, .9, -.12, .03, 18), anneau(1.36, 1, .86, -.2, .05, 18, .02), anneau(1.02, .86, .66, -.4, .04, 18), anneau(.98, .5, .3, -.5, 0, 18)]);
+  boudin(g, SANG, 1.62, -.1, .84, .88, .25, -.1, 3);
+  g.s(SANG, .66, 1.42, .62, .19, 1.1, .95, 1).t(SANGO, .74, .62, .6, .3, .82, .09, .2, .08, [-.1, .55, .1]); for (let i = 0; i < 4; i++) g.b(SANG, .66 + i * .075, .47, .66 - i * .045, .04, .17, .05, [0, .55, .1]);
+};
+const BRIGAND = { robe: F(veste), cou: F(echarpe), capuche: F(capucheDe([LIN, LIN, LIN, '#8a5a30'], '', masque)), yeux: F(g => { for (const s of [-1, 1]) g.pose(new THREE.IcosahedronGeometry(.09, 0), '#ffb13d', s * .3, .14, .6, [0, 0, s * .32], 1.9, .5, .5); }), ...jeuMains('#c98f68', '#a87250', CUIRO), arme: DAGUE, gants: true, rire: 'rireB', menton: .36,
+  manche: manche([.3, .4, .44, .46, .48, .53, .52, .51, .48, .39, .15], [LIN, LIN, LIN, LIN, LIN, 'creme', CUIR, CUIRO, OMBRE, OMBRE], { ecailles: [CUIR, '#7d5232', CUIR], poignet: CUIRO, dessous: [CUIRO, '#33200f'] }, [1.9, .4, 1.1]) };
+
+// --- Le fermier : chapeau de paille repoussé en arrière, gros nez, moustache rousse, un brin de paille aux dents, salopette rapiécée
+const JEAN = '#41608a', JEANO = '#2f4869', CHEMISE = '#d9b777', CHEMISEO = '#b9955a', HALE = '#d79a6c', HALEO = '#b97b50', ROUX = '#a5562a', ROUXC = '#c06f38';
+// Son corps : épaules tombantes, poitrine plus étroite, puis un bon ventre qui repose au bord de la table. `ligne(y)` = [demi-largeur, demi-épaisseur, avancée] à cette hauteur
+const VENTRE = [[1.92, .36, .34, -.36], [1.76, .72, .5, -.42], [1.5, 1.08, .64, -.54], [1.15, 1.06, .7, -.62], [.8, 1.18, .9, -.66], [.46, 1.36, 1.06, -.7], [.18, 1.36, .94, -.72], [-.05, 1.26, .74, -.76], [-1.4, 1.3, .9, -1], [-6, 1.8, 1.3, -1.2]];
+const ligne = y => { let k = 0; while (k < VENTRE.length - 2 && y < VENTRE[k + 1][0]) k++; const a = VENTRE[k], b = VENTRE[k + 1], f = Math.max(0, Math.min(1, (a[0] - y) / (a[0] - b[0]))); return [1, 2, 3].map(i => a[i] + (b[i] - a[i]) * f); };
+const ventre = (x, y, d = 0) => { const [rx, rz, z] = ligne(y); return z + rz * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2)) + d; }; // le devant du corps
+const salopette = g => {
+  g.loft(CHEMISE, VENTRE.slice(0, 7).map(([y, x, z, a], k) => anneau(y, x, z, a, k ? .025 : 0)));
+  const tour = (y, k) => Array.from({ length: 26 }, (_, i) => { const a = i / 26 * 6.2832, s = Math.sin(a), h = y(s), [rx, rz, z] = ligne(h); return [s * (rx + k), h, z + Math.cos(a) * (rz + k)]; }), ourlet = s => .98 - .62 * s * s; // la salopette : haute devant et derrière, échancrée sous les bras
+  g.loft(k => k ? JEAN : JEANO, [tour(ourlet, .045), tour(s => ourlet(s) - .09, .06), tour(s => .5 - .24 * s * s, .06), tour(() => .16, .06), tour(() => -.05, .02), tour(() => -1.4, .02), tour(() => -6, .02)]);
+  const pan = (c, x0, x1, y0, y1, d, n = 4, x = 0) => g.loft(c, Array.from({ length: n + 1 }, (_, k) => { const f = k / n, y = y0 + (y1 - y0) * f, l = x0 + (x1 - x0) * f, P = [-1, -.5, 0, .5, 1].map(u => [x + u * l, y]); return [...P.map(([a, b]) => [a, b, ventre(a, b, d)]), ...P.reverse().map(([a, b]) => [a, b, ventre(a, b, d - .08)])]; })); // un pan d'étoffe plaqué sur le corps
+  pan(JEAN, .7, .54, .8, 1.5, .09); pan(JEANO, .55, .55, 1.44, 1.52, .11, 1); pan(JEANO, .3, .33, .84, 1.22, .13, 2); pan('#5b7ea8', .34, .34, 1.16, 1.23, .15, 1);
+  for (const s of [-1, 1]) { g.tube(JEAN, [[s * .44, 1.44, ventre(.44, 1.44, .08)], [s * .46, 1.6, ventre(.46, 1.6, .07)], [s * .48, 1.78, -.2], [s * .48, 1.82, -.46], [s * .46, 1.7, -.84], [s * .41, 1.44, -1.16], [s * .34, 1.1, -1.34], [s * .28, .8, -1.56]], [.09, .1, .1, .1, .1, .1, .1, .09], 6).c('or', s * .44, 1.42, ventre(.44, 1.42, .13), .085, .085, .05, 8, [Math.PI / 2, 0, 0]); // bretelles
+    g.s('or', s * 1.4, .42, -.62, .07, .6, 1, 1); } // bouton de côté
+  pan('#b8483a', .24, .22, .3, .68, .13, 2, .66); pan('creme', .2, .22, .24, .56, .12, 2, -.7);
+  for (const [x, y] of [[.44, .5], [.66, .7], [.88, .5], [.66, .28]]) g.b('creme', x, y - .06, ventre(x, y, .14), .04, .13, .05, [0, .35, x]);
+  g.dans(2.85, 0, -1.5, 1, -.15, h => { h.l('boisC', [0, -3, 0], [0, 2.75, 0], .1, .09, 6).b('fer', 0, 2.68, 0, 1.02, .13, .13).c('fer', 0, 2.5, 0, .14, .14, .26, 7); for (let i = -1; i <= 1; i++) h.t('ferC', i * .44, 2.78, 0, .11, 1.05, .1, .03, .03); }, .02, -.09); // sa fourche
+  g.dans(-2.9, 0, 1.45, 1, .5, h => { for (let i = 0; i < 3; i++) h.dans([-.35, .4, .05][i], .14, [0, .1, .42][i], 1, [.3, 1.9, -.7][i], k => { k.pose(new THREE.ConeGeometry(.19, .95, 7), '#e2762b', 0, .05, 0, [Math.PI / 2, 0, 0]); for (let j = -1; j <= 1; j++) k.l('#5b8a3a', [0, .05, -.45], [j * .14, .16, -.88], .045, .02, 4); }); }); // des carottes sur la table
+};
+const couFermier = g => { // le cou sort du col de chemise et monte dans la tête, en biais
+  g.tube(HALEO, [[0, 2.5, .02], [0, 2.15, -.08], [0, 1.82, -.26], [0, 1.6, -.42]], [.4, .4, .42, .46], 10);
+  for (const s of [-1, 1]) g.loft(CHEMISEO, [[[s * .06, 1.72, .2], [s * .12, 1.98, .12], [s * .1, 1.72, .15]], [[s * .5, 1.62, .1], [s * .46, 2.02, -.1], [s * .44, 1.7, -.06]], [[s * .66, 1.72, -.4], [s * .52, 2.06, -.42], [s * .54, 1.74, -.42]], [[s * .4, 1.76, -.86], [s * .3, 2.08, -.78], [s * .32, 1.76, -.76]], [[0, 1.76, -.96], [0, 2.08, -.86], [0, 1.76, -.84]]]); // col rabattu
+};
+const teteFermier = g => {
+  g.s(HALE, 0, -.08, .1, .86, .98, 1.12, .96, 1).s(HALE, 0, -.72, .36, .56, 1.1, .78, .95, 1).s('#a8785a', 0, -.86, .42, .5, 1.12, .62, .95, 1); // crâne, mâchoire, barbe de trois jours
+  for (const s of [-1, 1]) { g.s(HALEO, s * .88, -.12, .1, .24, .55, 1.15, .85, 1).s('#7a4a30', s * .34, .12, .84, .2, 1.15, .75, .45, 1).tube(ROUX, [[s * .12, .3, .98], [s * .36, .42, .96], [s * .66, .26, .74]], [.075, .115, .03], 6).s('#e08a62', s * .52, -.24, .74, .2, 1, .8, .7, 1);
+    g.tube(k => k % 2 ? ROUX : ROUXC, [[s * .02, -.38, 1.12], [s * .28, -.46, 1.14], [s * .58, -.6, 1], [s * .84, -.5, .86]], [.14, .22, .17, .02], 7).tube(ROUX, [[s * .78, .42, .3], [s * .9, .1, .3], [s * .84, -.3, .32]], [.16, .15, .02], 6); }
+  g.s('#e0835c', 0, -.12, 1.1, .29, .92, .95, 1.05, 1).b('#4a2418', 0, -.76, .9, .46, .07, .1).l('paille', [.16, -.72, .95], [.78, -.86, 1.62], .035, .03, 5).s('#f0cf74', .84, -.86, 1.68, .1, .7, .7, 1.5);
+  g.dans(0, .52, -.1, 1, 0, h => { // chapeau : le bord se relève devant, sinon il cache le visage vu d'en haut
+    const bord = (y, r, p) => Array.from({ length: 20 }, (_, i) => { const a = i / 20 * 6.2832; return [Math.sin(a) * r, y + p * (Math.abs(Math.sin(a)) * .22 + Math.sin(a * 5) * .04), Math.cos(a) * r * .96]; });
+    h.loft(k => ['#a8823c', '#d9b25a', '#e8c670', '#b8372f', '#e0bb62', '#eccd7c', '#d9b25a'][k], [bord(-.06, .86, 0), bord(0, 1.72, 1), bord(.07, 1.7, 1), bord(.1, .92, 0), bord(.36, .86, 0), bord(.78, .74, 0), bord(1.02, .5, 0), bord(.92, .01, 0)]);
+    for (const [a, r] of [[.6, 1.7], [2.2, 1.72], [3.6, 1.7], [5.2, 1.72]]) h.l('paille', [Math.sin(a) * r * .9, .22 * Math.abs(Math.sin(a)), Math.cos(a) * r * .86], [Math.sin(a + .1) * r * 1.2, .3 * Math.abs(Math.sin(a)) + .05, Math.cos(a + .1) * r * 1.14], .03, .012, 4);
+    h.b('#5b7ea8', .36, .5, .72, .34, .3, .06, [-.2, .4, .2]); }, -.34);
+};
+const FAUCILLE = F(g => { for (let i = 0; i < 6; i++) { const p = k => [Math.sin(k * .5) * .3 - .02, .12 + (1 - Math.cos(k * .5)) * .32, 0], a = p(i), b = p(i + 1); g.pose(new THREE.BoxGeometry(.13 - i * .016, .2, .03), 'ferC', (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0, [0, 0, Math.atan2(a[0] - b[0], b[1] - a[1])]); } g.c('bois', 0, -.26, 0, .055, .05, .4, 6).c('fer', 0, .1, 0, .065, .065, .06, 6); });
+const FERMIER = { robe: F(salopette), cou: F(couFermier), capuche: F(teteFermier), yeux: F(g => { for (const s of [-1, 1]) g.s('#ffeec2', s * .34, .11, .93, .1, 1.25, .8, .5, 1).s('#2a1810', s * .33, .1, .985, .058, 1, 1, .5, 1); }), ...jeuMains(HALE, HALEO, '', { bagues: false, poignet: CHEMISEO, ongle: '#8a5a3c' }), arme: FAUCILLE, rire: 'rireP', haut: -.08,
+  manche: manche([.3, .4, .42, .41, .41, .39, .38, .39, .43, .35, .15], [CHEMISE, CHEMISE, CHEMISE, CHEMISE, CHEMISE, CHEMISE, CHEMISEO, CHEMISEO, OMBRE, OMBRE], { poignet: CHEMISEO, dessous: [CHEMISEO, '#8a6a3c'] }, [1.9, .4, 1.1]) };
+
+// --- Le fou : masque de porcelaine au sourire trop large, bonnet à trois cornes, collerette et losanges d'arlequin
+const POURPRE = '#a3203f', POURPREO = '#741530', ENCRE = '#2b1d3a', ENCREC = '#3a2850', OS = '#efe7d6', OSO = '#cfc3ad';
+const arlequin = (g, A, B, l, n = 14) => { const P = l.map(([y, rx, rz, z], k) => Array.from({ length: n }, (_, i) => { const a = (i + (k % 2) / 2) / n * 6.2832; return [Math.sin(a) * rx, y, z + Math.cos(a) * rz]; })), tri = (c, ...p) => { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(p.flat(), 3)); g.pose(q, c, 0, 0, 0); };
+  for (let k = 0; k < l.length - 1; k++) for (let i = 0; i < n; i++) { const o = k % 2, a = P[k], b = P[k + 1], j = (i + 1) % n; tri(k % 2 ? B : A, a[i], a[j], b[o ? j : i]); tri(k % 2 ? A : B, b[i], b[j], a[o ? i : j]); } }; // chaque losange est à cheval sur deux rangs
+const pourpoint = g => {
+  arlequin(g, POURPRE, ENCRE, [[1.95, .4, .34, -.36], [1.76, .74, .54, -.42], [1.48, 1.12, .7, -.55], [1.08, 1.26, .8, -.7], [.66, 1.26, .84, -.8], [.24, 1.2, .84, -.87], [-.18, 1.2, .86, -.92], [-.62, 1.28, .9, -.96], [-1.2, 1.4, .95, -1]]);
+  g.loft(ENCRE, [anneau(-1.2, 1.4, .95, -1), anneau(-6, 1.9, 1.3, -1.2, .04)]);
+  for (let i = 0; i < 3; i++) g.s('or', 0, .98 - i * .4, [.13, .06, -.01][i], .11, 1, 1, .8, 1);
+  g.dans(-3.3, 0, 1.35, 1, .45, h => { // sa boîte à surprise, entrouverte : quelque chose y regarde
+    h.b(POURPRE, 0, 0, 0, .95, .8, .95).b('or', 0, 0, 0, 1.01, .1, 1.01).b('or', 0, .72, 0, 1.01, .1, 1.01).b(OMBRE, 0, .82, 0, .85, .1, .85).b(ENCRE, 0, .95, -.12, 1, .12, 1, [-.32, 0, 0]); for (const s of [-1, 1]) losange(h, OS, s * .24, .3, .48, 1.5); h.c('fer', .56, .4, 0, .06, .06, .22, 6, [0, 0, Math.PI / 2]).b('fer', .68, .3, .12, .07, .08, .32).s('or', .74, .34, .28, .08); });
+};
+const collerette = g => { // elle tombe en cloche : raide devant et derrière, plus haute sur les épaules pour les couvrir sans les couper
+  const R = (y, r, p, devant = 0, z = -.3) => Array.from({ length: 28 }, (_, i) => { const a = i / 28 * 6.2832, k = 1 + (i % 2 ? -p : p), c = Math.cos(a); return [Math.sin(a) * r * k, y - devant * c * c, z + c * r * k * .92]; });
+  g.tube(ENCRE, [[0, 2.7, -.1], [0, 2.2, -.2], [0, 1.6, -.4]], [.62, .52, .5], 10);
+  g.loft(k => k ? POURPREO : POURPRE, [R(1.9, .5, 0), R(1.74, .98, .05, .24), R(1.6, 1.24, .09, .56), R(1.54, 1.18, .09, .56), R(1.7, .5, 0)]);
+  g.loft(k => [OSO, OS, OS, OSO][k], [R(2.08, .5, 0), R(1.98, .74, .04, .1), R(1.78, 1.02, .08, .38), R(1.71, .98, .08, .38), R(1.86, .5, 0)]);
+  for (let i = -2; i <= 2; i++) { const a = i * .449, c = Math.cos(a), r = 1.24 * 1.09; g.s('or', Math.sin(a) * r, 1.5 - .56 * c * c, -.3 + c * r * .92, .085, 1, 1, 1, 1); }
+};
+const teteFou = g => {
+  // Le masque : front bombé, menton en pointe, bord d'ombre
+  g.loft(k => [OMBRE, OSO, OS, OS, OS, OS, OSO][k], [[.0, .1, .1, .1], [.05, .98, .98, .1], [.02, .94, .92, .42], [-.02, .84, .8, .72], [-.05, .6, .58, .92], [-.06, .3, .28, 1.02], [-.06, .01, .01, 1.04]].reduce((l, [y, w, h, z]) => { l.push(Array.from({ length: 20 }, (_, i) => { const a = i / 20 * 6.2832, c = Math.cos(a), s = Math.sin(a), bas = c < 0 ? 1 + .42 * c * c : 1; return [s * w * (c < 0 ? 1 - .34 * c * c : 1), y + c * h * bas, z + (c < 0 ? c * c * .16 : 0)]; })); return l; }, []));
+  const face = (x, y) => { const w = .9, d = Math.min(1, Math.hypot(x / w, y / (y < 0 ? 1.25 : .9))); return 1.03 - .36 * d * d * d + (y < 0 ? .2 * Math.min(1, -y / .75) * (1 - .6 * (x / w) ** 2) : 0); };
+  for (const s of [-1, 1]) { // yeux noirs fendus, larme et losange peints
+    g.pose(new THREE.IcosahedronGeometry(.2, 1), OMBRE, s * .36, .2, face(.36, .2) - .02, [0, s * .3, s * .42], 1.35, .8, .35).t(POURPRE, s * .38, .36, face(.38, .5) - .02, .2, .42, .06, .02, .05, [-.35, 0, 0]).t(POURPRE, s * .37, -.34, face(.37, -.15) + .01, .02, .4, .06, .18, .06, [.08, 0, 0]);
+  }
+  g.pose(new THREE.ConeGeometry(.14, .42, 4), OSO, 0, -.06, 1.17, [.2, Math.PI / 4, 0]);
+  // Le sourire : un croissant noir qui monte jusqu'aux joues, deux rangs de dents
+  const N = 12, arc = (u, d) => { const x = u * .66, y = -.62 + .5 * u * u + d * (1 - u * u * .85); return [x, y, face(x, y) + .03]; }, haut = [], bas = []; for (let i = 0; i <= N; i++) { const u = i / N * 2 - 1; haut.push(arc(u, .1)); bas.push(arc(u, -.17)); }
+  const bande = (c, a, b, d) => { const av = (l, e) => l.map(([x, y, z]) => [x, y, z + e]); g.loft(c, [[...av(a, d), ...av(a, d - .04).reverse()], [...av(b, d), ...av(b, d - .04).reverse()]]); }; bande('#1a0810', haut, bas, 0); bande(POURPRE, haut.map(([x, y, z]) => [x * 1.05, y + .06, z]), haut, .015); bande(POURPRE, bas, bas.map(([x, y, z]) => [x * 1.05, y - .06, z]), .015);
+  for (let i = 1; i < N; i++) { const u = (i + .0) / N * 2 - 1, h = arc(u, .1), b = arc(u, -.17), t = (h[1] - b[1]); g.pose(new THREE.ConeGeometry(.055, t * .62, 4), '#fff6dc', h[0], h[1] - t * .3, h[2] + .02, [Math.PI, 0, 0]); if (i < N - 1) { const v = arc(u + 1 / N, -.17); g.pose(new THREE.ConeGeometry(.05, t * .5, 4), '#fff6dc', v[0], v[1] + t * .24, v[2] + .02); } }
+  // Bonnet : moitié pourpre, moitié encre, trois cornes qui retombent avec leurs grelots
+  const bonnet = (s, c) => g.loft(c, [[.2, 1.04, .22], [.55, 1.02, .3], [.92, .84, .22], [1.22, .5, .02], [1.3, .02, -.1]].map(([y, r, z]) => Array.from({ length: 14 }, (_, i) => { const a = i / 7 * Math.PI, S = Math.sin(a); return [S * s > 0 ? S * r : 0, y + Math.cos(a) * .16 - (y < .3 && Math.cos(a) < .3 ? .55 : 0), z - .28 + Math.cos(a) * r * .86]; }))); bonnet(-1, ENCREC); bonnet(1, POURPRE);
+  g.loft('or', [[.98, .62], [1.0, .74], [.93, .75], [.92, .63]].map(([r, z]) => Array.from({ length: 11 }, (_, i) => { const a = (i / 10 - .5) * 2.7; return [Math.sin(a) * r, .1 + Math.cos(a) * r * .74, z - .35 * (1 - Math.cos(a))]; })));
+  const grelot = (x, y, z) => g.s('or', x, y, z, .19, 1, 1, 1, 1).b('#4a2c10', x, y - .13, z, .06, .1, .4);
+  for (const [s, c] of [[-1, ENCREC], [1, POURPRE]]) { g.tube(c, [[s * .45, .72, -.1], [s * 1.02, 1.16, -.12], [s * 1.52, 1.05, -.05], [s * 1.82, .6, .08], [s * 1.86, .2, .2]], [.5, .43, .32, .19, .08], 8); grelot(s * 1.86, .06, .22); }
+  g.tube(ENCRE, [[0, .95, -.35], [-.06, 1.42, -.6], [-.22, 1.5, -1.1], [-.4, 1.1, -1.5], [-.46, .7, -1.6]], [.48, .4, .3, .17, .07], 8); grelot(-.46, .55, -1.6);
+};
+const FOU = { robe: F(pourpoint), cou: F(collerette), capuche: F(teteFou), yeux: F(g => { for (const s of [-1, 1]) g.pose(new THREE.IcosahedronGeometry(.09, 0), '#c8ff4d', s * .35, .2, 1.03, [0, 0, s * .42], 1.5, .55, .5); }), ...jeuMains(OS, OSO, '', { bagues: false, poignet: 'or', ongle: ENCRE }), arme: DAGUE, rire: 'rireF', tic: true, haut: -.14, menton: .4,
+  manche: manche([.32, .46, .47, .35, .37, .39, .42, .46, .48, .36, .15], [ENCREC, ENCREC, POURPRE, POURPRE, POURPRE, POURPRE, 'or', OS, OSO, OMBRE], { c2: [POURPRE, POURPRE, ENCREC, ENCREC, ENCREC, ENCREC, 'or', OS, OSO, OMBRE], poignet: OSO, dessous: [ENCRE, OMBRE] }, [1.9, .4, 1.1]) };
 
 // --- La taverne derrière, seulement des masses et des lumières : elle est toujours floue. Sol en y = -11
 const SOL = -11, rondel = (g, x, z, r) => { g.c('#6a4226', x, SOL + 9, z, r, r, 1, 14).c('#4a2c19', x, SOL, z, 2.6, 1.4, 9, 8); cercle(4, r + 3.4, (a, b) => g.c('#59361f', x + a, SOL + 5, z + b, 2.2, 2.3, .8, 9).c('#3e2414', x + a, SOL, z + b, 1.5, 1, 5, 6), x); };
@@ -216,5 +298,5 @@ function enseigne(lignes) { // rend { geo, w, h, accroches } ; origine au centre
   return { geo, w, h, accroches: [-1, 1].map(s => [s * (w / 2 - .42), h / 2 + .38]) };
 }
 const CHAINE = F(g => { for (let i = 0; i < 34; i++) g.pose(new THREE.TorusGeometry(.13, .042, 4, 8), i % 2 ? '#59606b' : '#737c88', 0, .1 + i * .27, 0, [0, i % 2 ? Math.PI / 2 : 0, 0], 1, 1.45, 1); }); // de bas en haut
-return { F, enseigne, CHAINE, CAMPS, geoPiece, O: Object.fromEntries(Object.entries(O).map(([k, f]) => [k, F(f)])), GLACE, T, V, SORCIER, BRIGAND, DAGUE, FOND, BORD, CENTRE, RAYON };
+return { F, enseigne, CHAINE, CAMPS, geoPiece, O: Object.fromEntries(Object.entries(O).map(([k, f]) => [k, F(f)])), GLACE, T, V, GENS: [SORCIER, BRIGAND, FERMIER, FOU], FOND, BORD, CENTRE, RAYON };
 })();

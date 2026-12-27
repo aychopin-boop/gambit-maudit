@@ -121,7 +121,7 @@ function seisme(E, y, s0 = 1) { // s0 = -1 : à deux joueurs, « vers la droite 
 const revenant = (E, c) => { const m = E.j[c].morts; for (let i = m.length; i--;) if (m[i] !== 'P') return i; return -1; };
 const tireur = (E, c, i) => { // la tour du camp c qui a la pièce i en ligne de mire droit devant, sinon -1
   const q = E.b[i]; if (!q || q.c === c || q.t === 'R' || q.t === 'D') return -1; const s = c ? 8 : -8;
-  for (let j = i + s; j >= 0 && j < 64; j += s) { if (mur(E, j)) return -1; const p = E.b[j]; if (p) return p.c === c && p.t === 'T' && !p.gel ? j : -1; } return -1; };
+  for (let j = i + s; j >= 0 && j < 64; j += s) { if (mur(E, j)) return -1; const p = E.b[j]; if (p && p.c === c && p.t === 'P') continue; if (p) return p.c === c && p.t === 'T' && !p.gel ? j : -1; } return -1; }; // par-dessus ses propres pions
 const souffle = (E, c, i, sens = 1) => { // la pièce i du camp adverse glisse de deux cases au plus : 1 = vers son camp, -1 = vers c. Un pion n'atteint jamais sa dernière rangée
   const s = (c ? -8 : 8) * sens, p = E.b[i]; let d = i; for (let n = 0; n < 2; n++) { const j = d + s; if (j < 0 || j > 63 || !vide(E, j) || (p.t === 'P' && (j >> 3) === (p.c ? 0 : 7))) break; d = j; } return d; };
 const bout = (c, i) => (i >> 3) === (c ? 0 : 7), autour = i => [i, ...voisines(i)], rang = i => (i >> 3) * 8;
@@ -155,9 +155,9 @@ const CARTES = {
   piege: { nom: 'Baril piégé', prix: 1, n: 1, texte: 'Qui prend cette pièce explose avec elle. Les rois résistent.', dire: ['Choisis une de tes pièces'], cibles: (E, c) => mienne(E, c, p => !p.pie), effet: (E, c, [i]) => majP(E, i, { pie: 1 }) },
   trappe: { nom: 'Trappe', prix: 2, n: 2, texte: 'Une de tes pièces, même le roi, réapparaît ailleurs dans ta moitié.', dire: ['Choisis une de tes pièces', 'Choisis une case vide de ta moitié'],
     cibles: (E, c, av) => av.length ? cases(i => vide(E, i) && moitie(c, i)) : cases(i => E.b[i] && E.b[i].c === c), effet: (E, c, [i, j]) => { const p = E.b[i]; E.b[i] = null; E.b[j] = Object.assign({}, p, { m: 1 }); dit(E, 'trappe', { id: p.id, a: i, d: j }); } },
-  revenant: { nom: 'Revenant', prix: 3, n: 1, texte: 'Ta dernière pièce perdue, hors pion, revient sur tes deux premières rangées.', dire: ['Choisis une case vide'], jouable: (E, c) => revenant(E, c) >= 0, cibles: (E, c) => cases(i => vide(E, i) && (c ? i > 47 : i < 16)),
+  revenant: { nom: 'Revenant', prix: 4, n: 1, texte: 'Ta dernière pièce perdue, hors pion, revient sur tes deux premières rangées.', dire: ['Choisis une case vide'], jouable: (E, c) => revenant(E, c) >= 0, cibles: (E, c) => cases(i => vide(E, i) && (c ? i > 47 : i < 16)),
     effet: (E, c, [i]) => nait(E, i, E.j[c].morts.splice(revenant(E, c), 1)[0], c) },
-  canon: { nom: 'Boulet de canon', prix: 4, n: 1, texte: 'Une de tes tours détruit la première pièce adverse droit devant elle. Ni roi ni dame.', refus: 'Aucune de tes tours n’a de cible devant elle', dire: ['Choisis la pièce à abattre'], cibles: (E, c) => cases(i => tireur(E, c, i) >= 0),
+  canon: { nom: 'Boulet de canon', prix: 3, n: 1, texte: 'Une de tes tours détruit la première pièce adverse droit devant, par-dessus tes pions. Ni roi ni dame.', refus: 'Aucune de tes tours n’a de cible devant elle', dire: ['Choisis la pièce à abattre'], cibles: (E, c) => cases(i => tireur(E, c, i) >= 0),
     effet: (E, c, [i]) => { dit(E, 'canon', { a: tireur(E, c, i), d: i }); if (E.b[i].bou) majP(E, i, { bou: 0 }); else tue(E, i, 'canon'); } },
   miroir: { nom: 'Miroir', prix: 2, n: 2, texte: 'Le reflet d’un de tes fous ou cavaliers sort à côté de lui, pour 3 tours.', dire: ['Choisis un fou ou un cavalier', 'Choisis une case vide à côté'],
     cibles: (E, c, av) => av.length ? voisines(av[0]).filter(j => vide(E, j)) : mienne(E, c, (p, i) => (p.t === 'C' || p.t === 'F') && !p.ref && voisines(i).some(j => vide(E, j))), effet: (E, c, [i, j]) => nait(E, j, E.b[i].t, c, { ref: 4 }) },
@@ -168,12 +168,12 @@ const CARTES = {
     effet: (E, c, [i]) => glisseA(E, c, i, 1) },
   tambour: { nom: 'Tambour de guerre', prix: 2, n: 0, texte: 'Tous tes pions avancent d’une case s’ils le peuvent. Aucun ne devient dame ainsi.', jouable: (E, c) => marche(E, c).length > 0,
     effet: (E, c) => { const l = marche(E, c); for (const m of l) { E.b[m.d] = Object.assign({}, E.b[m.a], { m: 1 }); E.b[m.a] = null; } dit(E, 'marche', { l }); } },
-  balai: { nom: 'Coup de balai', prix: 1, n: 0, texte: 'Infections, remparts, glace et barils disparaissent de tout l’échiquier.', jouable: E => E.sol.some(Boolean) || E.b.some(sale),
+  balai: { nom: 'Coup de balai', prix: 2, n: 0, texte: 'Infections, remparts, glace et barils disparaissent de tout l’échiquier.', jouable: E => E.sol.some(Boolean) || E.b.some(sale),
     effet: E => { dit(E, 'balai', {}); for (let i = 0; i < 64; i++) { if (E.sol[i]) pose(E, i, null); if (sale(E.b[i])) majP(E, i, { gel: 0, inf: 0, pie: 0 }); } } },
   pacte: { nom: 'Pacte de sang', prix: 1, n: 1, texte: 'Sacrifie un de tes pions et gagne 3 énergies.', dire: ['Choisis le pion à sacrifier'], cibles: (E, c) => mienne(E, c, p => p.t === 'P'), nrg: 1, attrait: J => J.energie < 4 && J.main.length > 2 ? 1.2 : -5,
     effet: (E, c, [i]) => { tue(E, i, 'pacte'); if (!E.leger) gagne(E, c, 3); /* 3 au plus : à 4, Recrue + Pacte tournait sans fin */ } },
-  vol: { nom: 'Pickpocket', prix: 2, n: 0, texte: 'Vole une carte au hasard dans la main adverse, pour tout le duel.', hasard: 1, donne: 1, vaut: (J, A) => J.main.length < 5 ? .85 : -1, jouable: (E, c) => E.j[1 - c].main.length > 0,
-    effet: (E, c) => { const M = E.j[1 - c].main, i = Math.floor(hasard(E) * M.length), k = M.splice(i, 1)[0]; E.j[c].main.push(k); dit(E, 'vol', { c, carte: k, i }); } },
+  vol: { nom: 'Pickpocket', prix: 1, n: 0, texte: 'Vole une carte au hasard dans la main adverse. Tu la joueras gratuitement.', hasard: 1, donne: 1, vaut: (J, A) => J.main.length < 6 ? 1.1 : -1, jouable: (E, c) => E.j[1 - c].main.length > 0,
+    effet: (E, c) => { const M = E.j[1 - c].main, i = Math.floor(hasard(E) * M.length), k = M.splice(i, 1)[0]; E.j[c].main.push(k); offre(E, c, k); dit(E, 'vol', { c, carte: k, i }); } },
   foudre: { nom: 'Coup de tonnerre', prix: 3, n: 1, texte: 'La foudre détruit un pion adverse, où qu’il soit.', dire: ['Choisis un pion adverse'], cibles: (E, c) => sienne(E, c, p => p.t === 'P'), effet: (E, c, [i]) => tue(E, i, 'foudre') },
   catapulte: { nom: 'Catapulte', prix: 2, n: 2, texte: 'Un de tes pions s’envole jusqu’à trois cases droit devant, par-dessus tout.', dire: ['Choisis un de tes pions', 'Choisis où il atterrit'], cibles: (E, c, av) => av.length ? lancable(E, c, av[0]) : mienne(E, c, (p, i) => p.t === 'P' && lancable(E, c, i).length > 0),
     effet: (E, c, [i, j]) => { const p = E.b[i]; E.b[i] = null; E.b[j] = Object.assign({}, p, { m: 1 }); dit(E, 'lance', { id: p.id, a: i, d: j }); } },
@@ -188,7 +188,7 @@ const CARTES = {
   portail: { nom: 'Portail', prix: 3, n: 2, texte: 'Un de tes fous ou cavaliers réapparaît sur n’importe quelle case vide.', dire: ['Choisis un fou ou un cavalier', 'Choisis une case vide'], cibles: (E, c, av) => av.length ? cases(i => vide(E, i)) : mienne(E, c, p => p.t === 'F' || p.t === 'C'),
     effet: (E, c, [i, j]) => { const p = E.b[i]; E.b[i] = null; E.b[j] = Object.assign({}, p, { m: 1 }); dit(E, 'trappe', { id: p.id, a: i, d: j }); } },
   confusion: { nom: 'Confusion', prix: 3, n: 2, texte: 'Deux pièces adverses de types différents échangent leurs places. Pas le roi.', dire: ['Choisis une pièce adverse', 'Choisis celle qui prend sa place'], cibles: (E, c, av) => echangeable(E, 1 - c, av), effet: (E, c, [i, j]) => troque(E, i, j) },
-  perroquet: { nom: 'Perroquet', prix: 1, n: 0, hasard: 1, donne: 1, vaut: J => J.main.length < 5 ? .6 : -1, texte: 'Copie dans ta main la dernière carte de la défausse adverse.', jouable: (E, c) => E.j[1 - c].defausse.length > 0, effet: (E, c) => { const k = E.j[1 - c].defausse.slice(-1)[0]; E.j[c].main.push(k); dit(E, 'montre', { c, carte: k, m: 'copie' }); } },
+  perroquet: { nom: 'Perroquet', prix: 1, n: 0, hasard: 1, donne: 1, vaut: (J, A) => J.main.length < 6 ? .1 + .35 * CARTES[A.defausse.slice(-1)[0]].prix : -1, texte: 'Copie la dernière carte de la défausse adverse. Tu la joueras gratuitement.', jouable: (E, c) => E.j[1 - c].defausse.length > 0, effet: (E, c) => { const k = E.j[1 - c].defausse.slice(-1)[0]; E.j[c].main.push(k); offre(E, c, k); dit(E, 'montre', { c, carte: k, m: 'copie' }); } },
   palissade: { nom: 'Palissade', prix: 2, n: 1, texte: 'Un mur sur la case choisie et ses deux voisines de rangée, si elles sont vides. 2 tours.', dire: ['Choisis une case vide'], cibles: E => cases(i => vide(E, i) && !E.sol[i]), effet: (E, c, [i]) => { for (const j of [i, i - 1, i + 1]) if (rang(j) === rang(i) && j >= 0 && j < 64 && vide(E, j) && !E.sol[j]) pose(E, j, { k: 'mur', n: 2, c }); } },
   armure: { nom: 'Mur de boucliers', prix: 2, n: 0, texte: 'Tous tes pions ont un bouclier jusqu’à ton prochain tour.', jouable: (E, c) => mienne(E, c, p => p.t === 'P' && !p.bou).length > 0, effet: (E, c) => { for (const i of mienne(E, c, p => p.t === 'P' && !p.bou)) majP(E, i, { bou: 2 }); } },
   cafe: { nom: 'Café serré', prix: 1, n: 0, donne: 1, texte: 'Dégèle et soigne tes pièces, puis pioche une carte.', effet: (E, c) => { for (const i of mienne(E, c, p => p.gel || p.inf)) majP(E, i, { gel: 0, inf: 0 }); if (!E.leger) pioche(E, c, 1); }, attrait: J => J.main.length < 4 ? .5 : 0 },
@@ -198,13 +198,13 @@ const CARTES = {
   adoubement: { nom: 'Adoubement', prix: 3, n: 1, texte: 'Un de tes pions devient cavalier.', dire: ['Choisis un de tes pions'], cibles: (E, c) => mienne(E, c, p => p.t === 'P'), effet: (E, c, [i]) => { change(E, i, { t: 'C', cour: 0, cav: 0, m: 1 }); dit(E, 'maj', { p: E.b[i], promo: 1 }); } },
   mercenaire: { nom: 'Mercenaire', prix: 2, n: 1, texte: 'Un cavalier fantôme te sert pendant 3 tours. Il arrive sur tes trois premières rangées.', dire: ['Choisis une case vide'], cibles: recrutable, effet: (E, c, [i]) => nait(E, i, 'C', c, { ref: 4 }) },
   donne: { nom: 'Nouvelle donne', prix: 1, n: 0, hasard: 1, donne: 1, vaut: J => J.main.length < 3 ? .5 : -1, texte: 'Jette ta main et pioche autant de cartes, plus une.', effet: (E, c) => { const J = E.j[c], n = J.main.length + 1; J.defausse.push(...J.main.splice(0)); pioche(E, c, n); } },
-  gourde: { nom: 'Gourde', prix: 0, n: 0, hasard: 1, nrg: 1, vaut: J => J.energie < ENERGIE_MAX ? .4 : -1, texte: 'Gagne 1 énergie.', effet: (E, c) => { gagne(E, c, 1); dit(E, 'sou', { c }); } },
-  dime: { nom: 'Dîme', prix: 1, n: 0, hasard: 1, nrg: 1, vaut: (J, A) => A.energie > 1 ? .75 : -1, texte: 'Prends jusqu’à 2 énergies à ton adversaire.', jouable: (E, c) => E.j[1 - c].energie > 0, effet: (E, c) => { const A = E.j[1 - c], n = Math.min(2, A.energie); A.energie -= n; dit(E, 'energie', { c: 1 - c, n: A.energie }); gagne(E, c, n); dit(E, 'sou', { c, vol: 1 }); } },
-  sabotage: { nom: 'Sabotage', prix: 1, n: 0, hasard: 1, vaut: () => .65, texte: 'Une carte au hasard de la main adverse part à la défausse.', jouable: (E, c) => E.j[1 - c].main.length > 0, effet: (E, c) => { const A = E.j[1 - c], k = A.main.splice(Math.floor(hasard(E) * A.main.length), 1)[0]; A.defausse.push(k); dit(E, 'montre', { c, carte: k, m: 'jette' }); } },
+  gourde: { nom: 'Gourde', prix: 1, n: 0, hasard: 1, nrg: 1, vaut: J => J.energie < ENERGIE_MAX ? .6 : -1, texte: 'Gagne 2 énergies.', effet: (E, c) => { gagne(E, c, 2); dit(E, 'sou', { c }); } },
+  dime: { nom: 'Dîme', prix: 2, n: 0, hasard: 1, nrg: 1, vaut: (J, A) => A.energie > 1 ? .75 : -1, texte: 'Prends jusqu’à 2 énergies à ton adversaire.', jouable: (E, c) => E.j[1 - c].energie > 0, effet: (E, c) => { const A = E.j[1 - c], n = Math.min(2, A.energie); A.energie -= n; dit(E, 'energie', { c: 1 - c, n: A.energie }); gagne(E, c, n); dit(E, 'sou', { c, vol: 1 }); } },
+  sabotage: { nom: 'Sabotage', prix: 1, n: 0, hasard: 1, vaut: (J, A) => A.energie ? .75 : .4, texte: 'Une carte au hasard de la main adverse part à la défausse, et il perd 1 énergie.', jouable: (E, c) => E.j[1 - c].main.length > 0, effet: (E, c) => { const A = E.j[1 - c], k = A.main.splice(Math.floor(hasard(E) * A.main.length), 1)[0]; A.defausse.push(k); dit(E, 'montre', { c, carte: k, m: 'jette' }); if (A.energie) { A.energie--; dit(E, 'energie', { c: 1 - c, n: A.energie }); } } },
   rappel: { nom: 'Fouille-poubelle', prix: 1, n: 0, hasard: 1, donne: 1, vaut: J => J.main.length < 4 && J.defausse.slice(-1)[0] !== 'rappel' ? .5 : -1, texte: 'Reprends en main la dernière carte de ta défausse.', jouable: (E, c) => E.j[c].defausse.length > 0, effet: (E, c) => { const k = E.j[c].defausse.pop(); E.j[c].main.push(k); dit(E, 'montre', { c, carte: k, m: 'reprend' }); } },
   ronces: { nom: 'Ronces', prix: 1, n: 1, texte: 'Une case vide se hérisse. La première pièce qui s’y arrête perd son tour suivant.', dire: ['Choisis une case vide'], cibles: E => cases(i => vide(E, i) && !E.sol[i]), effet: (E, c, [i]) => pose(E, i, { k: 'ronce', n: 999, c }) },
   nuage: { nom: 'Nuage toxique', prix: 3, n: 1, texte: 'Infecte une case et ses quatre voisines pendant 2 tours. Qui y reste meurt.', dire: ['Choisis le centre du nuage'], cibles: E => cases(i => !E.sol[i]), effet: (E, c, [i]) => { for (const j of [i, ...voisines(i, DROIT)]) if (!E.sol[j]) pose(E, j, { k: 'inf', n: 2, c }); } },
-  brocante: { nom: 'Brocante', prix: 1, n: 0, hasard: 1, donne: 1, vaut: J => J.main.length < 4 ? .45 : -1, texte: 'Pioche deux cartes.', effet: (E, c) => pioche(E, c, 2) },
+  brocante: { nom: 'Brocante', prix: 0, n: 0, hasard: 1, donne: 1, vaut: J => J.main.length < 6 ? .45 : -1, texte: 'Pioche deux cartes.', effet: (E, c) => pioche(E, c, 2) },
 };
 const RELIQUES = {
   tirelire: { nom: 'Tirelire fêlée', texte: 'Chaque pion que tu perds donne 1 énergie.' },
@@ -232,13 +232,15 @@ function nait(E, i, t, c, o) { E.b[i] = Object.assign({ id: ++E.ids, t, c, m: 1 
 function pioche(E, c, n) {
   const J = E.j[c]; for (; n > 0 && J.main.length < MAIN_MAX; n--) { if (!J.pioche.length) { J.pioche = melange(E, J.defausse); J.defausse = []; } if (!J.pioche.length) return; J.main.push(J.pioche.pop()); dit(E, 'pioche', { c }); }
 }
-const gratuite = (E, c) => a(E, c, 'cachet') && E.j[c].jouees % 4 === 3, prix = (E, c, k) => gratuite(E, c) ? 0 : CARTES[k].prix;
+const gratuite = (E, c) => a(E, c, 'cachet') && E.j[c].jouees % 4 === 3, offerte = (E, c, k) => (E.j[c].offertes || []).includes(k), prix = (E, c, k) => offerte(E, c, k) || gratuite(E, c) ? 0 : CARTES[k].prix;
+function offre(E, c, k) { E.j[c].offertes = [...(E.j[c].offertes || []), k]; } // carte volée ou copiée : gratuite une fois
+const oublie = J => { if (J.offertes) J.offertes = J.offertes.filter(k => J.main.includes(k)); }; // partie de la main sans être jouée
 function jouable(E, c, k) { const C = CARTES[k]; return E.fin == null && E.tour === c && E.j[c].energie >= prix(E, c, k) && (!C.jouable || C.jouable(E, c)) && (!C.n || C.cibles(E, c, []).length > 0); }
 function jouerCarte(E, iMain, cibles = []) {
   const c = E.tour, J = E.j[c], k = J.main[iMain], C = CARTES[k]; if (!C || !jouable(E, c, k) || cibles.length !== C.n) return false;
   for (let i = 0; i < C.n; i++) if (!C.cibles(E, c, cibles.slice(0, i)).includes(cibles[i])) return false;
-  J.energie -= prix(E, c, k); J.jouees++; J.main.splice(iMain, 1); dit(E, 'carte', { c, carte: k, cibles, i: iMain }); dit(E, 'energie', { c, n: J.energie });
-  C.effet(E, c, cibles); J.defausse.push(k); return true;
+  J.energie -= prix(E, c, k); if (offerte(E, c, k)) J.offertes.splice(J.offertes.indexOf(k), 1); J.jouees++; J.main.splice(iMain, 1); dit(E, 'carte', { c, carte: k, cibles, i: iMain }); dit(E, 'energie', { c, n: J.energie });
+  C.effet(E, c, cibles); J.defausse.push(k); E.j.forEach(oublie); return true;
 }
 
 // --- Déroulement

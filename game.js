@@ -31,7 +31,7 @@ for (const [effet, son] of Object.entries({ crepite: 'crepite', foudre: 'foudre'
 const PROPS = [['ouvert', [-7.5, 7.5], [-5.4, 8.7], 1.4, -.28], ['livre', [-9.3, 2.9], [-8.7, 3], 1.45, .42], ['bourse', [7.7, 6.9], [5.2, 8.6], 1.75, .5], ['potions', [7.4, -4.3], [7.2, -4.3], 1.5, -.95], ['chope', [9.7, 1.1], [9.7, 1.1], 1.95, -.5], ['chope', [-7, -4.6], [-7, -4.6], 1.95, 3.8], ['de', [6.45, 4.15], [6.45, 4.15], .95, .5], ['de', [7.35, 4.35], [6.1, 5.4], .95, 1.25], ['pieces', [-6.4, 3.5], [-1.7, 8.4], 1.6, .8]];
 const objets = PROPS.map(p => { const o = maille(M.T[p[0]]); o.scale.setScalar(p[3]); o.rotation.y = p[4]; o.position.y = TABLE; return o; }); // sautent quand on tape du poing (`toutSaute`), jamais pour une carte
 // Le sorcier : sa capuche suit la dernière case jouée, ses mains bougent quand il joue une carte, ses yeux s'avivent quand il réfléchit
-const matTissu = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), SK = 1.4, KT = .82, TETE = new V3(0, 2.8, .05), PERSOS = ['Le Sorcier', 'Le Brigand', 'Le Fermier', 'Le Fou'], PERSO_ROI = [2, 1, 0, 3]; // un personnage par roi ; à deux, chacun choisit le sien (`gens`)
+const matTissu = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), SK = 1.4, KT = .82, TETE = new V3(0, 2.8, .05), PERSOS = ['Le Sorcier', 'Le Brigand', 'Le Fermier', 'Le Fou'], PERSO_ROI = [2, 1, 0, 3], PERSO_GARDE = [2, 1, 0], chef = Core.chef; // un personnage par roi ; à deux, chacun choisit le sien (`gens`)
 const etoffe = (geo, parent) => { const o = maille(geo, parent, matTissu); o.castShadow = o.receiveShadow = true; return o; };
 // Un bras : épaule, coude, poignet. La manche est retendue à chaque image jusqu'à la main (`tendManche`), pour qu'elle ne flotte jamais. `loin` : bras du joueur, qui viennent du bas de l'écran
 const brasDe = (S, g, loin) => [0, 1].map(i => { const s = i ? 1 : -1, q = S.manche, p = q.p.map(([x, y, z], k) => new V3(s * x, y, z)); if (loin) { p[0].set(s * 1.9, 1.4, -8); p[1].set(s * 2, 1.3, -6.5); p[2].set(s * 2.3, 1, -3.4); p[3].set(s * 2.35, .75, -1); }
@@ -184,7 +184,7 @@ const plan = p => [['bou', p.bou], ['pie', p.pie], ['cav', p.cav], ['cour', p.co
 const cap = p => (rel(p.c) ? 0 : Math.PI) + (p.t === 'C' ? .75 : 0); // le cavalier se montre de trois quarts
 function habille(v, p) {
   const cle = [p.t, p.c, noir, plan(p), !!p.gel, v.rou].join(); if (v.cle === cle) return; v.cle = cle; v.p = p; while (v.g.children.length) v.g.remove(v.g.children[0]);
-  maille(M.geoPiece(p.t, COUL(p.c), p.c && !E.duo ? E.roi : undefined), v.g, p.ref ? matGlace : mat); for (const k of plan(p)) maille(M.O[k], v.g); if (v.rou) maille(M.O.rou, v.g); if (p.gel) maille(M.GLACE, v.g, matGlace); v.g.rotation.y = cap(p);
+  maille(M.geoPiece(p.t, COUL(p.c), p.c && !E.duo && !E.garde ? E.roi : undefined), v.g, p.ref ? matGlace : mat); for (const k of plan(p)) maille(M.O[k], v.g); if (v.rou) maille(M.O.rou, v.g); if (p.gel) maille(M.GLACE, v.g, matGlace); v.g.rotation.y = cap(p);
 }
 function cree(p, i) { const v = { g: new THREE.Group(), id: p.id, cle: '', p }; scene.add(v.g); habille(v, p); v.g.position.set(X(i), cases[i].h, Z(i)); vues.set(p.id, v); return v; }
 const placeMort = (k, n, c = rel(k)) => new V3((c ? 1 : -1) * (5.05 + (n % 2) * .58), TABLE, (c ? -1 : 1) * (-3.9 + Math.floor(n / 2) * .62));
@@ -199,7 +199,7 @@ function accorde() { // recale l'affichage sur la partie : rien ne peut dériver
 // Change le point de vue : l'autre joueur passe en bas de l'écran, avec ses cartes et ses pièces perdues
 function tourne(c) {
   if (cote !== c) { cote = c; const [a, b] = CHUTE; posees.reverse(); posees.forEach((l, k) => { const [de, a2] = k ? [a, b] : [b, a]; for (const g of l) { g.position.x += a2[0] - de[0]; g.position.z += a2[1] - de[1]; } }); for (const q of cases) { q.jeton = (q.jeton || 0) + 1; q.h = q.a = 0; place(q); } cimetiere.forEach((l, k) => l.forEach((v, n) => v.g.position.copy(placeMort(k, n)))); vueC.a = 0; }
-  if (E) { assied(habit ?? (mode === 'tuto' ? 0 : E.duo ? gens()[1 - cote] : PERSO_ROI[E.roi])); enTete(); accorde(); }
+  if (E) { assied(habit ?? (mode === 'tuto' ? 0 : E.duo ? gens()[1 - cote] : E.garde ? PERSO_GARDE[E.garde - 1] : PERSO_ROI[E.roi])); enTete(); accorde(); }
 }
 const vue = id => vues.get(id), coin = (v, u, h) => { v.g.position.y = Math.sin(u * Math.PI) * h; };
 const saut = (v, a, b, h, u) => { v.g.position.lerpVectors(a, b, doux(u)); coin(v, u, h); };
@@ -243,7 +243,7 @@ async function sortDeMain(k, but, F) {
 }
 // Pour débuter, en histoire et dans la leçon : la carte adverse attend un clic. Le parchemin qui l'explique ne se montre qu'une seule fois (`reg.pauseVue`) ; ensuite la carte attend, sans message. Se coupe dans les réglages
 const alire = () => (mode === 'solo' || mode === 'tuto') && reg.lecture !== false && vitesse === 1; let finLecture = () => {};
-const lecture = () => { let fini = false; const l = $('lecture'); baisse(); l.querySelector('h3').textContent = tr('{nom} joue une carte', { nom: mode === 'tuto' ? tr(PERSOS[0]) : ROIS[E.roi].nom }); l.classList.toggle('muette', !!reg.pauseVue); l.classList.remove('cache'); if (!reg.pauseVue) { reg.pauseVue = true; ecris(REGLAGES, reg); } finLecture = () => { fini = true; l.classList.add('cache'); finLecture = () => {}; }; return () => fini; };
+const lecture = () => { let fini = false; const l = $('lecture'); baisse(); l.querySelector('h3').textContent = tr('{nom} joue une carte', { nom: mode === 'tuto' ? tr(PERSOS[0]) : chef(E).nom }); l.classList.toggle('muette', !!reg.pauseVue); l.classList.remove('cache'); if (!reg.pauseVue) { reg.pauseVue = true; ecris(REGLAGES, reg); } finLecture = () => { fini = true; l.classList.add('cache'); finLecture = () => {}; }; return () => fini; };
 $('lecture').onclick = () => { Sons.jouer('carte'); finLecture(); };
 // Une fenêtre en parchemin : titre, texte, boutons, et ce qu'elle montre. Elle se met à l'opposé de ce qu'elle montre
 let ferme = null; const plusAvis = () => { $('avis').classList.add('cache'); document.querySelectorAll('#paquet .guide').forEach(e => e.classList.remove('guide')); const f = ferme; ferme = null; if (f) f(); };
@@ -337,7 +337,7 @@ const RECIT = {
   carte: e => joueCarte(e.carte, rel(e.c), e.cibles),
   tour(e) { magie.camp = e.c; },
   async mat() { annonce(tr('Échec et mat !')); await attend(.7); },
-  async roi(e) { const r = ROIS[E.roi]; annonce(r.nom); Sons.jouer('ennemi'); magie.embrase(1.4); secousse = .15; const w = [...vues.values()].find(v => v.p.t === 'R' && v.p.c); if (w) { const [x, z] = [w.g.position.x, w.g.position.z]; if (e.ef === 'givre') magie.pics(x, z, 1.2); else if (e.ef === 'malade') { magie.bulles(x, z, '#b8ee4a', 34); magie.fumee(x, z, '#a9c24a', 10); } else confettis(x, 1.2, z, 50, 3.6); anime(.5, u => coin(w, u, 1)); } await attend(.8); },
+  async roi(e) { const r = chef(E); annonce(r.nom); Sons.jouer('ennemi'); magie.embrase(1.4); secousse = .15; const w = [...vues.values()].find(v => v.p.t === 'R' && v.p.c); if (w) { const [x, z] = [w.g.position.x, w.g.position.z]; if (e.ef === 'givre') magie.pics(x, z, 1.2); else if (e.ef === 'malade') { magie.bulles(x, z, '#b8ee4a', 34); magie.fumee(x, z, '#a9c24a', 10); } else confettis(x, 1.2, z, 50, 3.6); anime(.5, u => coin(w, u, 1)); } await attend(.8); },
   async relique(e) { if (!e.c) { const el = document.querySelector(`#reliques [data-r=${e.r}]`); if (el && el.animate) el.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.5) rotate(-12deg)' }, { transform: 'scale(1)' }], 450); Sons.jouer('magie'); } },
 };
 // --- Émotes. `qui` : 0 = le joueur (on voit ses mains en bas), 1 = le personnage d'en face
@@ -393,7 +393,8 @@ const IMG = {}; function vignettes() {
   const T = 160, r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(T, T, false); r.outputEncoding = THREE.sRGBEncoding; const s = new THREE.Scene(), cam = new THREE.PerspectiveCamera(26, 1, .1, 40), l = new THREE.DirectionalLight(lin('#ffe9c4'), .85); l.position.set(-3, 6, 5); s.add(new THREE.HemisphereLight(lin('#fff3dc'), lin('#7a5f78'), .62), l);
   for (const k in M.V) { const g = M.F(M.V[k]), m = new THREE.Mesh(g, mat); g.computeBoundingSphere(); const b = g.boundingSphere; s.add(m); cam.position.copy(b.center).add(new V3(.42, .5, 1).normalize().multiplyScalar(b.radius / Math.sin(13 * Math.PI / 180) * .86)); cam.lookAt(b.center); r.render(s, cam); IMG[k] = r.domElement.toDataURL(); s.remove(m); g.dispose(); }
   M.GENS.forEach((S, n) => { const h = new THREE.Group(), l = [[S.capuche, matTissu], [S.yeux, matFeu]].map(([q, m]) => { const o = new THREE.Mesh(q.clone(), m); h.add(o); return o; }); s.add(h); cam.position.set(1.1, .6, 8); cam.lookAt(0, -.35, 0); r.render(s, cam); IMG['p' + n] = r.domElement.toDataURL(); r.setSize(T * 2, T * 2, false); cam.position.set(1.2, .65, [9.4, 8.2, 9.2, 9.2][n]); cam.lookAt(0, [-.4, -.1, .05, .1][n], 0); r.render(s, cam); IMG['g' + n] = r.domElement.toDataURL(); r.setSize(T, T, false); s.remove(h); l.forEach(o => o.geometry.dispose()); });
-  r.dispose(); r.forceContextLoss(); for (const k in RELIQUES) IMG[k] = Cartes.icone(k);
+  { const q = M.geoPiece('P', 0), m = new THREE.Mesh(q, mat); q.computeBoundingSphere(); const b = q.boundingSphere; s.add(m); cam.position.copy(b.center).add(new V3(.2, .55, 1).normalize().multiplyScalar(b.radius / Math.sin(13 * Math.PI / 180) * .9)); cam.lookAt(b.center); r.render(s, cam); IMG.pionJ = r.domElement.toDataURL(); s.remove(m); }
+  r.dispose(); r.forceContextLoss(); for (const k of [...Object.keys(RELIQUES), 'eGarde', 'eMarche', 'eFeu', 'eCoffre', 'eMystere']) IMG[k] = Cartes.icone(k); IMG.or = Cartes.icone('eOr');
 }
 
 // --- Interface
@@ -418,6 +419,7 @@ const GEMMES = [['#e0283c', [[7, 2], [17, 2], [23, 9], [12, 26], [1, 9]]], ['#ff
 const gemmes = (el, n) => { const av = el.n; if (av === n) return; el.n = n; el.innerHTML = GEMMES.map((g, i) => g[+(i < n)](av == null ? '' : i >= av && i < n ? 'neuve' : i < av && i >= n ? 'brisee' : '')).join(''); el.setAttribute('role', 'img'); el.setAttribute('aria-label', tr('Énergie : {n}', { n })); };
 function dire(t, s) { if (mode === 'tuto') t = ''; $('dire').classList.toggle('cache', !t); $('dire').innerHTML = t ? t + (s ? `<small>${s}</small>` : '') : ''; }
 function affiche() {
+  if ($('dev')) $('dev').classList.toggle('cache', mode !== 'solo' || E.fin != null);
   const J = E.j[cote], A = E.j[1 - cote], n = J.main.length; gemmes(document.querySelector('#moi .force'), J.energie); gemmes(document.querySelector('#adv .force'), A.energie);
   $('tas').innerHTML = tr('Tour {n}', { n: Math.max(1, E.n) }) + '<br>' + tr('Pioche {n}', { n: J.pioche.length });
   if (carte == null && nMain > n) nMain = n; $('main').innerHTML = ''; J.main.forEach((k, i) => {
@@ -428,7 +430,7 @@ function affiche() {
   explique(); if (n > nMain) Sons.jouer(nMain ? 'pioche' : 'melange'); nMain = n; $('reliques').innerHTML = J.reliques.map(r => `<img src="${IMG[r]}" data-r="${r}" alt="${RELIQUES[r].nom}">`).join('');
   $('reliques').querySelectorAll('img').forEach(m => { m.onpointerenter = e => bulle(e, RELIQUES[m.dataset.r].nom, RELIQUES[m.dataset.r].texte); m.onpointerleave = () => bulle(); });
   const bloque = !verrou && !Core.legaux(E).length; $('passe').classList.toggle('cache', !bloque); if (bloque) $('passe').textContent = Core.echec(E, cote) ? tr('Coucher mon roi') : tr('Passer le tour');
-  $('main').classList.toggle('cachee', mode === 'local' && vuPar !== cote); if (verrou) dire(E.fin == null && E.tour !== cote && mode !== 'local' ? tr('{nom} réfléchit…', { nom: E.duo ? tr(PERSOS[gens()[1 - cote]]) : ROIS[E.roi].nom }) : '');
+  $('main').classList.toggle('cachee', mode === 'local' && vuPar !== cote); if (verrou) dire(E.fin == null && E.tour !== cote && mode !== 'local' ? tr('{nom} réfléchit…', { nom: E.duo ? tr(PERSOS[gens()[1 - cote]]) : chef(E).nom }) : '');
   else if (carte) dire(tr(carte.C.dire[carte.cibles.length]), tr('Clic sur la carte pour annuler'));
   else if (E.coups > 1) dire(tr('Élan : joue deux coups')); else if (E.second) dire(tr('Encore un coup')); else if (Core.menaces(E, cote).length) dire(tr('Ton roi est en échec !'), sort === 'carte' ? tr('Aucun coup ne le sauve : trouve la bonne carte') : tr('Tu dois le mettre à l’abri ce tour')); else dire('');
 }
@@ -469,7 +471,7 @@ let mode = 'solo', vuPar = -1, partie = null; const gens = () => partie && parti
 const rideau = c => new Promise(ok => { const r = $('rideau'); r.querySelector('img').src = IMG['p' + gens()[c]]; r.querySelector('h2').textContent = tr('{nom} : à ton tour', { nom: tr(PERSOS[gens()[c]]) }); r.classList.remove('cache'); void r.offsetWidth; r.classList.add('va'); $('pret').focus({ preventScroll: true });
   const P = E, moment = Date.now(); $('pret').onclick = () => { if (Date.now() - moment < 350) return; if (E !== P) return fermeRideau(); nMain = 0; vuPar = c; tourne(c); affiche(); fermeRideau(); Sons.jouer('carte'); ok(); }; });
 const fermeRideau = () => { $('rideau').classList.remove('va'); setTimeout(() => { if (!$('rideau').classList.contains('va')) $('rideau').classList.add('cache'); }, 300); };
-function enTete() { const R = ROIS[E.roi], q = s => document.querySelector('#adv ' + s); if (mode === 'tuto') { q('img').src = IMG.p0; q('h2').textContent = tr(PERSOS[0]); q('p').textContent = tr('Il t’apprend à tricher.'); return; } q('img').src = E.duo ? IMG['p' + gens()[1 - cote]] : IMG['roi' + E.roi + (noir ? 'b' : '')]; q('h2').textContent = E.duo ? tr(PERSOS[gens()[1 - cote]]) : R.nom; q('p').textContent = E.duo ? (mode === 'robot' ? tr('Robot, niveau {n}.', { n: cAdv }) : mode === 'ligne' ? (partie.classe ? tr('Joueur, niveau {n}.', { n: cAdv }) : tr('Ton ami, de l’autre côté de la table.')) : tr('Il attend son tour.')) : R.regle; }
+function enTete() { const R = chef(E), q = s => document.querySelector('#adv ' + s); if (mode === 'tuto') { q('img').src = IMG.p0; q('h2').textContent = tr(PERSOS[0]); q('p').textContent = tr('Il t’apprend à tricher.'); return; } q('img').src = E.duo ? IMG['p' + gens()[1 - cote]] : E.garde ? IMG['p' + PERSO_GARDE[E.garde - 1]] : IMG['roi' + E.roi + (noir ? 'b' : '')]; q('h2').textContent = E.duo ? tr(PERSOS[gens()[1 - cote]]) : R.nom; q('p').textContent = E.duo ? (mode === 'robot' ? tr('Robot, niveau {n}.', { n: cAdv }) : mode === 'ligne' ? (partie.classe ? tr('Joueur, niveau {n}.', { n: cAdv }) : tr('Ton ami, de l’autre côté de la table.')) : tr('Il attend son tour.')) : R.regle; }
 function lanceDuo(p) { p = { ...p, compte: 0 }; gain = ''; // p = { mode, decks, graine, noir, cote, gens }
   partie = p; mode = p.mode; noir = p.noir; vuPar = -1; const qui = noir ? 1 : 0; installe(Core.nouveau({ deck: p.decks[0], duo: p.decks[1], graine: p.graine, noir, niv: p.niv }), mode === 'local' ? qui : p.cote, tr(PERSOS[gens()[mode === 'local' ? qui : 1 - p.cote]]), mode === 'local' ? tr('Il a les blancs et commence') : qui === p.cote ? tr('Tu as les blancs : à toi de commencer') : tr('Tu as les noirs : il commence'));
 }
@@ -545,7 +547,8 @@ function clicCase(i) {
   const p = i >= 0 && E.b[i]; choisie = p && p.c === cote && i !== choisie ? i : -1; if (choisie >= 0) { Sons.jouer('choix'); if (p.gel) dire(tr('Cette pièce est gelée')); else if (!Core.legauxDe(E, i).length) dire(...(Core.coupsDe(E, i).length ? [tr('Impossible'), tr('Ton roi serait en échec')] : [tr('Cette pièce ne peut pas bouger')])); else affiche(); } else affiche(); marquer();
 }
 function duel() { // commence le duel en cours de la partie ; la couleur est tirée au sort à chaque fois
-  mode = 'solo'; noir = course.noir = force ?? Math.random() < .5; ecris(CLE, course); installe(Core.nouveau({ roi: course.roi, deck: course.deck, noir, reliques: course.reliques, graine: course.graine + course.roi * 101 }), 0, ROIS[course.roi].nom, noir ? tr('Tu joues les noirs : il commence') : tr('Tu joues les blancs : à toi de commencer'));
+  const e = ici(), garde = e.t === 'garde' ? e.r : 0; mode = 'solo'; noir = course.noir = force ?? Math.random() < .5; sauve();
+  installe(Core.nouveau({ roi: course.roi, garde, deck: course.deck, noir, reliques: course.reliques, mieux: course.mieux, bonus: !garde && course.maudit ? 3 : 0, graine: course.graine + course.roi * 101 + garde * 7 }), 0, (garde ? Core.GARDES[garde - 1] : ROIS[course.roi]).nom, noir ? tr('Tu joues les noirs : il commence') : tr('Tu joues les blancs : à toi de commencer'));
 }
 function installe(partieNeuve, bas, titre, sousTitre) { // pose une partie toute neuve sur la table ; `bas` : camp en bas de l'écran
   E = partieNeuve; fermeRideau(); Sons.ambiance('duel');
@@ -590,14 +593,15 @@ function finTuto() {
 $('tuto').onclick = tutoriel;
 const tire = (l, n) => l.map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).slice(0, n).map(x => x[1]);
 const offreMenu = (...a) => offre(...a);
-function offre(titre, texte, l, prendre, boutons) {
+function offre(titre, texte, l, prendre, boutons, or = null, dense = false) { // or : fonction qui donne le prix en pièces d'une carte, ou `true` pour montrer seulement la bourse ; dense : beaucoup de cartes
+  $('choix').classList.toggle('large', !!dense || l.length > 4); $('choix').classList.toggle('dense', l.length > 8); $('bourseC').classList.toggle('cache', !or); if (or) bourse($('bourseC'));
   document.querySelector('#choix h2').textContent = titre; document.querySelector('#choix p').textContent = texte; $('offre').innerHTML = ''; $('suites').innerHTML = '';
-  for (const k of l) { $('offre').append(auDoigt(boutonCarte(k), k, tr('Appuie encore pour la prendre'), () => { Sons.jouer('carte'); prendre(k); })); }
+  for (const k of l) { const b = auDoigt(boutonCarte(k, or || dense ? prixM(k) : undefined), k, tr('Appuie encore pour la prendre'), () => { if (typeof or === 'function' && or(k) > course.or) return Sons.jouer('non'); Sons.jouer('carte'); prendre(k); }); if (typeof or !== 'function') { $('offre').append(b); continue; } const d = document.createElement('div'), p = document.createElement('div'); d.className = 'achat' + (or(k) > course.or ? ' trop' : ''); p.className = 'or'; bourse(p, or(k)); d.append(b, p); $('offre').append(d); }
   for (const [t, f, sobre] of boutons) { const b = document.createElement('button'); b.className = 'btn' + (sobre ? ' sobre' : ''); b.textContent = t; b.onclick = f; $('suites').append(b); } $('choix').classList.remove('cache');
 }
 // --- Création du paquet, avant chaque partie
 const TAILLE = 12, COPIES = 2, CLE_P = 'gambit-paquet', valide = l => Array.isArray(l) && l.every(k => CARTES[k] && l.filter(x => x === k).length <= COPIES) && l.length <= TAILLE; let paquet = [], etape = null, filtre = '';
-const SOLO = { cle: CLE_P, titre: 'Ton paquet', bouton: 'Affronter le premier roi', suite: d => { course = { roi: 0, deck: d, reliques: [], graine: alea() }; duel(); } }, FILTRES = [['', 'Toutes'], ['mien', 'Mon paquet'], ['assaut', 'Assaut'], ['sort', 'Sortilèges'], ['garde', 'Défense'], ['troupe', 'Troupes'], ['poison', 'Pièges']];
+const SOLO = { cle: CLE_P, titre: 'Ton paquet', bouton: 'Prendre la route', suite: d => { course = { roi: 0, deck: d, reliques: [], graine: alea(), trace: alea(), or: 3, mieux: [], pas: [] }; sauve(); route(); } }, FILTRES = [['', 'Toutes'], ['mien', 'Mon paquet'], ['assaut', 'Assaut'], ['sort', 'Sortilèges'], ['garde', 'Défense'], ['troupe', 'Troupes'], ['poison', 'Pièges']];
 const RANG = Object.keys(Cartes.FAM), ordre = Object.keys(CARTES).sort((a, b) => RANG.indexOf(Cartes.DE[a]) - RANG.indexOf(Cartes.DE[b]) || CARTES[a].prix - CARTES[b].prix);
 async function atelier(q = SOLO, encours) { const dit = x => typeof x === 'function' ? x() : tr(x); if (battues < 1) await cartesPretes(); // q : { cle, titre, bouton, suite(paquet) }
   etape = q; paquet = encours || lis(q.cle); if (!valide(paquet)) paquet = Core.DEPART.slice(); $('titreP').textContent = dit(q.titre); $('jouer').textContent = dit(q.bouton); trie('');
@@ -630,15 +634,77 @@ function finDuel() {
   dire(''); if (E.duo) { const gagne = mode === 'local' || E.fin === cote; score(E.fin === cote ? 1 : 0); Sons.jouer(gagne ? 'gagne' : 'perdu'); if (gagne) { confettis(0, 4, 0, 160, 6); magie.gerbe(0, 3, 0, 60, '#ffd45c', 6, 3, .6); }
     const l = [[tr('Revanche'), () => { if (mode === 'local') return lanceDuo({ ...partie, graine: alea(), noir: !partie.noir }); if (mode === 'robot') return contreRobot(partie.decks[cote]); encore[hote ? 0 : 1] = true; Salon.envoie({ t: 'encore' }); if (hote && encore[1]) return debute(); $('suites').querySelector('button').remove(); document.querySelector('#choix p').textContent = (partie.classe ? tr('On attend sa réponse…') : tr('En attente de ton ami…')); }]]; if (mode === 'local') l.push([tr('Changer de paquets'), aDeux, 1]); if (partie.classe) l.push([tr('Autre adversaire'), () => { const d = partie.decks[cote]; Salon.ferme(); fermeTout(); cherche(d); }, 1]); l.push([tr('Quitter'), () => $('menu').onclick(), 1]);
     return offre(tr('{nom} l’emporte', { nom: tr(PERSOS[gens()[E.fin]]) }), (mode === 'local' ? tr('Échec et mat') : gagne ? tr('Tu as gagné') : tr('Tu as perdu')) + '. ' + tr('Tour {n}', { n: E.n }) + '.' + gain + (mode === 'ligne' && encore[hote ? 1 : 0] ? (partie.classe ? ' ' + tr('Il veut sa revanche.') : ' ' + tr('Ton ami veut sa revanche.')) : ''), [], null, l); }
-  const R = ROIS[E.roi];
-  if (E.fin) { Sons.jouer('perdu'); return offre(tr('Échec et mat'), tr('{nom} garde l’échiquier. Tour {n}.', { nom: R.nom, n: E.n }), [], null, [[tr('Rejouer ce duel'), () => { course.graine++; duel(); }], [tr('Nouvelle partie'), nouvelle, 1]]); }
-  Sons.jouer('gagne'); reagit(2); confettis(0, 4, 0, 160, 6); [0, .35, .7, 1.1].forEach((d, i) => attend(d + .01).then(() => { const x = [-3, 3, -1, 2][i], z = [-2, -1, 2, 0][i], c = ['#ffd45c', '#ff6a5a', '#4fe0bd', '#c98bff'][i]; magie.gerbe(x, 3, z, 60, c, 6, 3, .6); magie.lueur(x, 3, z, c, 7, .6); magie.eclair(x, 3, z, c, 3); })); if (course.roi === ROIS.length - 1) { ecris(CLE, null); return offre(tr('Les quatre rois sont tombés'), tr('L’échiquier est à toi. Le prochain gambit sera différent.'), [], null, [[tr('Nouvelle partie'), nouvelle]]); }
-  ecris(CLE, { ...course, gagne: 1 }); attend(1.6).then(() => { if (E === P) butin(); });
+  const R = chef(E), g = E.garde;
+  if (E.fin) { Sons.jouer('perdu'); return offre(E.temps ? tr('La nuit tombe') : tr('Échec et mat'), E.temps ? tr('Son armée est la plus forte : {nom} garde le passage.', { nom: R.nom }) : tr('{nom} garde l’échiquier. Tour {n}.', { nom: R.nom, n: E.n }), [], null, [[tr('Rejouer ce duel'), () => { course.graine++; duel(); }], g ? [tr('Passer son chemin'), sortie, 1] : [tr('Nouvelle partie'), nouvelle, 1]]); }
+  Sons.jouer('gagne'); reagit(2); confettis(0, 4, 0, 160, 6); [0, .35, .7, 1.1].forEach((d, i) => attend(d + .01).then(() => { const x = [-3, 3, -1, 2][i], z = [-2, -1, 2, 0][i], c = ['#ffd45c', '#ff6a5a', '#4fe0bd', '#c98bff'][i]; magie.gerbe(x, 3, z, 60, c, 6, 3, .6); magie.lueur(x, 3, z, c, 7, .6); magie.eclair(x, 3, z, c, 3); })); if (!g && course.roi === ROIS.length - 1) { ecris(CLE, null); return offre(tr('Les quatre rois sont tombés'), tr('L’échiquier est à toi. Le prochain gambit sera différent.'), [], null, [[tr('Nouvelle partie'), nouvelle]]); }
+  course.gagne = 1; course.or += g ? 5 : 5 + course.roi; if (!g) delete course.maudit; sauve(); attend(1.6).then(() => { if (E === P) butin(); });
 }
+// Développement, seulement en local : finir tout de suite un duel de l'aventure. La copie de E arrête les boucles en cours, qui s'interrompent dès que E change
+function passeDuel(fin) {
+  if (gele || mode !== 'solo' || !E || E.fin != null || $('jeu').classList.contains('cache')) return;
+  finLecture(); E = { ...E, fin, evts: [] }; verrou = true; choisie = -1; carte = null; efface(); bulle(); affiche(); Sons.calme(); finDuel();
+}
+if (chezSoi) { const d = document.createElement('div'); d.id = 'dev'; d.append('Test :'); [['Gagner', 0], ['Perdre', 1]].forEach(([t, fin]) => { const b = document.createElement('button'); b.className = 'btn sobre'; b.textContent = t; b.onclick = () => passeDuel(fin); d.append(b); }); $('jeu').append(d); }
+const enPlus = () => tr('Une carte en plus dans ton paquet : tu auras donc un peu moins de chances de piocher celles que tu as déjà.');
 function butin() { // récompenses d'un duel gagné ; retrouvées aussi en rouvrant la page
-  const R = ROIS[course.roi], suivant = () => { delete course.gagne; course.roi++; course.graine++; duel(); };
-  offre(tr('{nom} est tombé', { nom: R.nom }), tr('Fouille ses poches : garde une relique pour toute la partie.'), tire(Object.keys(RELIQUES).filter(r => !course.reliques.includes(r)), 3), r => { course.reliques.push(r);
-    offre(tr('Une carte pour ton paquet'), tr('Elle rejoint ta pioche dès le prochain duel.'), tire(Object.keys(CARTES), 3), k => { course.deck.push(k); suivant(); }, [[tr('Garder mon paquet tel quel'), suivant, 1]]); }, []);
+  const g = ici().t === 'garde', nom = (g ? Core.GARDES[ici().r - 1] : ROIS[course.roi]).nom, n = g ? 5 : 5 + course.roi;
+  const paquet = () => offre(tr('Une carte pour ton paquet'), (g ? tr('{nom} s’incline. Tu gagnes {n} pièces d’or.', { nom, n }) + ' ' : '') + enPlus(), tireS(Object.keys(CARTES), 3, 1), k => { course.deck.push(k); sortie(); }, [[tr('Ne rien ajouter'), sortie, 1]], true);
+  if (g || course.gagne === 2) return paquet();
+  offre(tr('{nom} est tombé', { nom }), tr('Tu gagnes {n} pièces d’or. Fouille ses poches : garde une relique pour toute la partie.', { n }), libres(3, 2), r => { course.reliques.push(r); course.gagne = 2; sauve(); paquet(); }, [], true);
+}
+// --- Le chemin entre les rois. `course` : trace (graine de la carte, voir chemin.js), pas (étape choisie dans chaque colonne), etape (1 : pas encore finie), or, mieux (cartes affûtées), maudit
+const sauve = () => ecris(CLE, course), cols = () => Chemin.genere(course.trace), ici = () => cols()[course.pas.length - 1][course.pas[course.pas.length - 1]], prixM = k => CARTES[k] ? CARTES[k].prix - (course && course.mieux.includes(k) ? 1 : 0) : undefined;
+const desIci = n => Chemin.des(course.trace + course.pas.length * 977 + n * 31), tireS = (l, n, k) => Chemin.bat(l, desIci(k)).slice(0, n), libres = (n, k) => tireS(Object.keys(RELIQUES).filter(r => !course.reliques.includes(r)), n, k); // tirages fixés par la carte : recharger la page ne change rien
+const bourse = (e, n = course.or) => { e.innerHTML = ''; const m = new Image(); m.src = IMG.or; m.alt = tr('Or'); e.append(m, String(n)); };
+const remet = c => { if (c.trace != null) return c; Object.assign(c, { trace: Math.abs(c.graine | 0), or: c.gagne ? 8 + c.roi : 3, mieux: [], pas: [0], etape: 1 }); const l = Chemin.genere(c.trace); while (c.pas.length <= c.roi * 3) c.pas.push(l[c.pas.length - 1][c.pas[c.pas.length - 1]].v[0]); return c; }; // partie commencée avant l'arrivée du chemin
+const sortie = () => { for (const k of ['gagne', 'etal', 'trie']) delete course[k]; course.etape = 0; course.graine++; sauve(); $('choix').classList.add('cache'); route(); };
+const entre = () => { const e = ici(); if (e.t === 'roi') course.roi = e.r; course.etape = 1; sauve(); $('route').classList.add('cache'); surCarte = e.t !== 'roi' && e.t !== 'garde'; if (!surCarte) return course.gagne ? butin() : duel(); if (!carteR.g.visible) { const c = quoiR(); carteR.monte(c); carteR.etat.p = 1; carteR.suit(carteR.pion.position.x, 1); } assied(HOTES[e.t]); ({ marche, feu, coffre, mystere })[e.t](); };
+const ICONES = { garde: 'eGarde', marche: 'eMarche', feu: 'eFeu', coffre: 'eCoffre', mystere: 'eMystere' }, HOTES = { marche: 1, feu: 2, coffre: 1, mystere: 0 };
+const etapeDit = e => e.t === 'roi' ? [ROIS[e.r].nom, ROIS[e.r].regle] : { garde: [tr('Un garde'), tr('Un duel court, avec moitié moins de pièces. À gagner : 5 pièces d’or et une carte.')], marche: [tr('Le marché'), tr('Des cartes et des reliques contre de l’or.')], feu: [tr('Un feu de camp'), tr('Affûte une carte pour qu’elle coûte moins, ou brûle celles qui te gênent.')], coffre: [tr('Un coffre'), tr('Une carte au choix, ou de l’or.')], mystere: [tr('Une rencontre'), tr('Personne ne sait ce qui t’attend.')] }[e.t];
+let carteR = null, enRoute = false, surCarte = false; // surCarte : la carte sert de décor (étapes sans combat), pas après un duel, où l'on voit le vaincu
+ const quoiR = () => ({ cols: cols(), pas: course.pas, permis: course.pas.length ? ici().v : [0], images: ICONES, or: course.or, titre: tr('Le chemin des rois'), police: Langue.titre, sens: Langue.dir });
+function route() { // la carte au trésor, en 3D (carte.js) ; par-dessus, un bouton invisible sur chaque étape, pour la souris, le doigt et le clavier
+  surCarte = true; const deja = carteR.g.visible, c = quoiR(), n = c.pas.length, z = $('etapes'); z.innerHTML = ''; enRoute = false; fermeRideau(); for (const k of ['accueil', 'choix', 'paquet']) $(k).classList.add('cache'); $('route').classList.remove('cache'); bourse($('bourse')); carteR.monte(c);
+  carteR.etat.vz = 0; if (!deja) { carteR.etat.p = 0; carteR.etat.zoom = 0; image = 0; carteR.suit(carteR.versX(Chemin.place(c.cols, Math.min(n, c.cols.length - 1), 0)[0]) - .6, 1); }
+  const mot = (t = tr('Choisis ta prochaine étape.')) => { $('motR').textContent = t; }; mot(); let vue = null;
+  for (const l of carteR.lieux) { const e = c.cols[l.k][l.i], [nom, d] = etapeDit(e), b = document.createElement('button'); l.b = b; b.className = 'lieu' + (l.ok ? ' ouvert' : ''); b.setAttribute('aria-label', nom + '. ' + d); b.setAttribute('aria-disabled', !l.ok); if (!l.ok) b.tabIndex = -1; if (l.ok) { const t = document.createElement('span'); t.textContent = nom; b.append(t); }
+    const vise = v => { if (v && !l.vise && l.ok) Sons.jouer('survol'); l.vise = v && l.ok; }; b.onpointermove = q => { if (q.pointerType === 'mouse' && !enRoute) { vise(1); bulle(q, nom, d); } }; b.onpointerleave = () => { if (vue !== b) vise(0); bulle(); }; b.onfocus = () => { if (!doigt) { vise(1); carteR.suit(l.q.position.x); } }; b.onblur = () => vise(0);
+    b.onclick = () => { if (enRoute || traineR > 8) return; if (doigt && vue !== b) { vue = b; for (const q of carteR.lieux) q.vise = q === l && l.ok; carteR.suit(l.q.position.x); mot(nom + ' : ' + d + (l.ok ? ' ' + tr('Appuie encore pour y aller.') : '')); return Sons.jouer('choix'); } if (!l.ok) return Sons.jouer('non'); bulle(); marcheVers(l, c); }; z.append(b); }
+}
+async function marcheVers(l, c) { // le pion saute jusqu'à l'étape, on se penche un peu plus, puis elle commence
+  enRoute = true; const ouverte = course; $('etapes').innerHTML = ''; $('motR').textContent = ''; carteR.etat.vz = 1; for (const q of carteR.lieux) q.vise = 0; const p = carteR.pion.position;
+  const t = carteR.trace(c, l.i); let fermee = false; await anime(1 + t.long * .26 + (l.roi ? .5 : 0), u => { if (!enRoute) return; if (l.roi && u > .55 && !fermee) { fermee = true; Sons.jouer('enseigne'); } if (carteR.avance(u)) { Sons.jouer('pose'); magie.gerbe(p.x + .6, p.y + TABLE + .05, p.z + 3.15, 5, '#d9b878', .8, 5, .5); } });
+  if (!enRoute || course !== ouverte || $('route').classList.contains('cache')) return; Sons.jouer('claque'); const [x, y, w] = carteR.monde(l); magie.gerbe(x, y, w, l.roi ? 40 : 18, '#ffd45c', 2.4, 6, .8); await attend(.42);
+  if (!enRoute || course !== ouverte || $('route').classList.contains('cache')) return; enRoute = false; course.pas.push(l.i); entre();
+}
+function suitRoute(dt, t) { // à chaque image : caméra, jetons, et boutons posés sur leurs jetons
+  carteR.maj(dt, t, souris); const vu = carteR.etat.p > .8 && !enRoute; $('etapes').classList.toggle('pret', vu); for (const l of carteR.lieux) if (l.b && l.b.isConnected) { const [x, y, r] = carteR.ecran(l), w = Math.max(22, r * 1.1); l.b.style.cssText = `left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;width:${(w * 2).toFixed(1)}px;height:${(w * 1.9).toFixed(1)}px`; if (l.ok && Math.random() < dt * 5) { const [a, b, c] = carteR.monde(l), v = Math.random() * 6.283; magie.etin(a + Math.cos(v) * l.r, b - .1, c + Math.sin(v) * l.r, '#ffd45c', 0, .7, 0, .9, 0, .9); } }
+}
+// Au doigt, à la souris ou à la molette, la carte glisse quand elle ne tient pas dans l'écran
+let traineR = 0, priseR = null; $('route').addEventListener('pointerdown', e => { traineR = 0; priseR = e.target.closest('.btn') ? null : e.clientX; }); addEventListener('pointermove', e => { if (priseR == null || enRoute) return; const d = e.clientX - priseR; traineR += Math.abs(d); priseR = e.clientX; carteR.glisse(d); }); for (const k of ['pointerup', 'pointercancel']) addEventListener(k, () => { priseR = null; }); $('route').addEventListener('wheel', e => { if (!enRoute) carteR.glisse(-(e.deltaX || e.deltaY)); }, { passive: true });
+$('quitteR').onclick = () => $('menu').onclick(); $('voirP').onclick = () => { Sons.jouer('carte'); offre(tr('Ton paquet'), tr('{n} cartes.', { n: course.deck.length }), course.deck.slice().sort((a, b) => ordre.indexOf(a) - ordre.indexOf(b)), () => {}, [[tr('Retour à la carte'), route]], true, true); $('route').classList.add('cache'); };
+// Les étapes. Chacune finit par `sortie`
+const suiteR = () => [tr('Reprendre la route'), sortie], bilan = (t, d) => offre(t, d, [], null, [suiteR()], true), melees = () => [...new Set(course.deck)].sort((a, b) => ordre.indexOf(a) - ordre.indexOf(b)), ote = k => course.deck.splice(course.deck.indexOf(k), 1), affutables = () => melees().filter(k => CARTES[k].prix && !CARTES[k].nrg && !course.mieux.includes(k));
+const paie = (n, f) => () => { if (course.or < n) return Sons.jouer('non'); course.or -= n; Sons.jouer('sous'); f(); };
+function marche() {
+  if (!course.etal) { course.etal = [...tireS(Object.keys(CARTES), 3, 1), ...libres(2, 2)]; sauve(); } const cout = k => CARTES[k] ? CARTES[k].prix + 2 : 7, b = [suiteR()];
+  if (!course.trie && course.deck.length > 8) b.unshift([tr('Jeter une carte : {n} pièces', { n: 3 }), () => { if (course.or < 3) return Sons.jouer('non'); offre(tr('Jeter une carte'), tr('Un paquet plus mince pioche mieux.'), melees(), k => { course.or -= 3; ote(k); course.trie = 1; sauve(); Sons.jouer('sous'); marche(); }, [[tr('Retour'), marche, 1]], true, true); }, 1]);
+  offre(tr('Le marché'), tr('Tout est à vendre. Ne demande pas d’où ça vient.'), course.etal, k => { course.or -= cout(k); (CARTES[k] ? course.deck : course.reliques).push(k); course.etal.splice(course.etal.indexOf(k), 1); sauve(); Sons.jouer('sous'); marche(); }, b, cout);
+}
+function feu() {
+  const brule = n => offre(tr('Brûler des cartes'), n ? tr('Encore une, si tu veux.') : tr('Jette au feu jusqu’à deux cartes.'), melees(), k => { ote(k); course.etape = 0; sauve(); Sons.jouer('crepite'); if (n || course.deck.length <= 8) sortie(); else brule(1); }, [n ? suiteR() : [tr('Retour'), feu, 1]], true, true), b = [];
+  if (affutables().length) b.push([tr('Affûter une carte'), () => offre(tr('Affûter une carte'), tr('Tous ses exemplaires coûteront 1 énergie de moins, pour toute la partie.'), affutables(), k => { course.mieux.push(k); course.etape = 0; sauve(); Sons.jouer('sceau'); bilan(tr('Carte affûtée'), tr('{nom} coûte maintenant {n} énergie.|{nom} coûte maintenant {n} énergies.', { nom: CARTES[k].nom, n: prixM(k) })); }, [[tr('Retour'), feu, 1]], true, true)]);
+  if (course.deck.length > 8) b.push([tr('Brûler des cartes'), () => brule(0)]); offre(tr('Un feu de camp'), tr('Le Fermier te fait une place. Tu as le temps de t’occuper de ton paquet.'), [], null, [...b, [tr('Reprendre la route'), sortie, 1]], true);
+}
+const coffre = () => offre(tr('Un coffre'), tr('Il était à moitié ouvert. Prends une carte, ou juste les pièces.') + ' ' + enPlus(), tireS(Object.keys(CARTES), 3, 1), k => { course.deck.push(k); sortie(); }, [[tr('Prendre {n} pièces', { n: 4 }), () => { course.or += 4; Sons.jouer('sous'); sortie(); }, 1]], true);
+function mystere() { // une rencontre parmi six. `fait` : l'effet est acquis, recharger la page ne le rejoue pas
+  const d = desIci(5), n = Math.floor(d() * 6), chance = d(), passe = [tr('Passer son chemin'), sortie, 1], fait = () => { course.etape = 0; sauve(); }, dit = (perso, t, texte, b) => { assied(perso); offre(t, texte, [], null, [...b, passe], true); };
+  if (n === 0) return dit(2, tr('Le vieux puits'), tr('On dit qu’une pièce jetée au fond porte chance. Deux, c’est plus sûr.'), [[tr('Jeter {n} pièces', { n: 2 }), paie(2, () => { const r = libres(1, 6)[0]; if (chance < .6 && r) { course.reliques.push(r); fait(); Sons.jouer('trouve'); bilan(tr('Quelque chose remonte'), tr('Dans le seau : {nom}.', { nom: RELIQUES[r].nom })); } else { fait(); bilan(tr('Plouf'), tr('Rien ne remonte. Le puits te remercie.')); } })]]);
+  if (n === 1) return dit(3, tr('Le joueur de dés'), tr('« Si tu gagnes, je te donne 6 pièces. Si tu perds, tu m’en donnes 3. »'), [[tr('Lancer les dés'), () => { if (course.or < 3) return Sons.jouer('non'); const g = chance < .5; course.or += g ? 6 : -3; fait(); Sons.jouer(g ? 'sous' : 'rireF'); bilan(g ? tr('Double six') : tr('Double un'), g ? tr('Il paie en grinçant des dents. Tu gagnes 6 pièces.') : tr('Il rit encore quand tu t’éloignes. Tu perds 3 pièces.')); }]]);
+  if (n === 2) { const k = tireS(affutables(), 1, 6)[0], j = tireS(course.deck.filter(x => x !== k), 1, 7)[0]; if (k && j) return dit(0, tr('La marmite'), tr('Le Sorcier te tend sa louche : « Donne-moi {jete}, et {nom} coûtera 1 énergie de moins. »', { jete: CARTES[j].nom, nom: CARTES[k].nom }), [[tr('Marché conclu'), () => { ote(j); course.mieux.push(k); fait(); Sons.jouer('bulles'); bilan(tr('Carte affûtée'), tr('{nom} coûte maintenant {n} énergie.|{nom} coûte maintenant {n} énergies.', { nom: CARTES[k].nom, n: prixM(k) })); }]]); }
+  if (n === 3) return dit(1, tr('Le prisonnier'), tr('Un homme attaché à un arbre jure qu’il sait se battre. Sa bourse est à ses pieds.'), [[tr('Le libérer'), () => { course.deck.push('mercenaire'); fait(); Sons.jouer('plante'); bilan(tr('Un allié de plus'), tr('Il te suit : la carte {nom} rejoint ton paquet.', { nom: CARTES.mercenaire.nom })); }], [tr('Prendre sa bourse'), () => { course.or += 4; fait(); Sons.jouer('sous'); bilan(tr('Sans un mot'), tr('Il te regarde partir. Tu gagnes 4 pièces.')); }]]);
+  if (n === 4 && libres(1, 6).length) return dit(0, tr('L’autel noir'), tr('Une relique t’attend sur la pierre. En échange, le prochain roi commencera avec 3 énergies de plus.'), [[tr('Prendre la relique'), () => { const r = libres(1, 6)[0]; course.reliques.push(r); course.maudit = 1; fait(); Sons.jouer('ennemi'); bilan(RELIQUES[r].nom, RELIQUES[r].texte); }]]);
+  return dit(3, tr('Le miroir fendu'), tr('Ce que tu y montres en ressort deux fois.'), [[tr('Montrer une carte'), () => offre(tr('Le miroir fendu'), tr('Choisis la carte à doubler.'), melees(), k => { course.deck.push(k); fait(); Sons.jouer('miroir'); bilan(tr('Deux fois la même'), tr('Un exemplaire de plus de {nom} rejoint ton paquet.', { nom: CARTES[k].nom })); }, [[tr('Retour'), mystere, 1]], true, true)]]);
 }
 
 // --- Caméra et pointeur
@@ -686,12 +752,12 @@ async function parle(c) {
   if (c === Langue.code || gele) return; Sons.jouer('choix'); gele = true; voile(tr('On bat les cartes…'), .1); const ok = await Langue.choisit(c); if (!ok) { devoile(); return annonceR(tr('Pas de connexion à internet.')); }
   reg.langue = c; ecris(REGLAGES, reg); const P = E; coche(); majSon(); voile(tr('On bat les cartes…'), .4); Cartes.oublie(); await garnit(); flottent.forEach((g, i) => { g.face.material.map = g.face.material.emissiveMap = Cartes.texture(FLOTTE[i]); });
   if (P) { await Promise.all([...new Set(P.j.flatMap(j => [...j.main, ...j.pioche]))].flatMap(k => [k + '/fond', k + '/fig']).map(Cartes.prepare)); if (E === P) { enTete(); affiche(); } }
-  jeu = battre(); if (!$('paquet').classList.contains('cache')) { await atelier(etape, paquet); } if (!$('qui').classList.contains('cache')) montreP(); if (P && E === P) await dresse(); else devoile();
+  jeu = battre(); if (!$('paquet').classList.contains('cache')) { await atelier(etape, paquet); } if (!$('qui').classList.contains('cache')) montreP(); if (!$('route').classList.contains('cache')) route(); if (P && E === P) await dresse(); else devoile();
 }
 const annonceR = t => { $('annonce').style.zIndex = 40; annonce(t); };
 $('vueB').onclick = () => { const haut = vueC.h < 1.3; Object.assign(vueC, { a: 0, h: haut ? 1.45 : .78, z: 1 }); };
 $('passe').onclick = () => { if (!verrou) fais({ k: 'passe' }); };
-const fermeTout = () => { if (E && gele) devoile(); E = null; finLecture(); plusAvis(); verrou = true; carte = null; choisie = -1; baisse(); efface(); dire(''); bulle(); fermeRideau(); tient(); for (const k of ['jeu', 'menu', 'choix', 'paquet', 'qui', 'salon', 'regle', 'quitter', 'reglages']) $(k).classList.add('cache'); };
+const fermeTout = () => { surCarte = enRoute = false; if (E && gele) devoile(); E = null; finLecture(); plusAvis(); verrou = true; carte = null; choisie = -1; baisse(); efface(); dire(''); bulle(); fermeRideau(); tient(); for (const k of ['jeu', 'menu', 'choix', 'paquet', 'qui', 'route', 'salon', 'regle', 'quitter', 'reglages']) $(k).classList.add('cache'); };
 // Menu : une partie en cours ne se quitte qu'après confirmation
 const quitte = () => { if (E && E.fin == null && E.n > 1) score(0); tourS++; Salon.ferme(); fermeTout(); accueil(); }, reste = () => $('quitter').classList.add('cache');
 $('menu').onclick = () => { if (!E || E.fin != null) return quitte(); if (!$('quitter').classList.contains('cache')) return reste(); Sons.jouer('carte');
@@ -699,9 +765,9 @@ $('menu').onclick = () => { if (!E || E.fin != null) return quitte(); if (!$('qu
 $('reste').onclick = () => { Sons.jouer('choix'); reste(); }; $('pars').onclick = () => { Sons.jouer('carte'); quitte(); };
  $('aDeux').onclick = () => { Sons.lance(); aDeux(); }; $('enLigne').onclick = () => { Sons.lance(); salon(); };
 $('aide').onclick = () => { Sons.jouer('carte'); $('accueil').classList.add('cache'); $('regle').classList.remove('cache'); }; $('compris').onclick = () => { $('regle').classList.add('cache'); accueil(); };
-$('commencer').onclick = () => { Sons.lance(); nouvelle(); }; $('reprendre').onclick = () => { Sons.lance(); course = lis(CLE); if (!course.gagne) return duel(); $('accueil').classList.add('cache'); butin(); };
+$('commencer').onclick = () => { Sons.lance(); nouvelle(); }; $('reprendre').onclick = () => { Sons.lance(); course = remet(lis(CLE)); $('accueil').classList.add('cache'); if (course.pas.length && course.etape) entre(); else route(); };
 function accueil() { Sons.ambiance('menu');
-  const c = lis(CLE), mot = (id, t) => { $(id).querySelector('small').textContent = t; }; $('reprendre').classList.toggle('cache', !c); if (c) mot('reprendre', ROIS[c.roi].nom); if (niveau.c) mot('rapide', tr('Niveau {n}', { n: niveau.c })); $('tuto').classList.toggle('sobre', !!(c || niveau.n || lis(CLE_T))); $('accueil').classList.remove('cache'); eventaille();
+  const c = lis(CLE), mot = (id, t) => { $(id).querySelector('small').textContent = t; }; $('reprendre').classList.toggle('cache', !c); const kH = c ? 'mNouvelle' : 'mHistoire'; if ($('commencer').dataset.k !== kH) habille($('commencer'), kH); if (c) mot('reprendre', c.pas && (!c.etape || c.pas.length % 3 !== 1) ? tr('Le chemin des rois') : ROIS[c.roi].nom); if (niveau.c) mot('rapide', tr('Niveau {n}', { n: niveau.c })); $('tuto').classList.toggle('sobre', !!(c || niveau.n || lis(CLE_T))); $('accueil').classList.remove('cache'); eventaille();
 }
 function eventaille() { // les modes en éventail, ou droits sur trois colonnes au téléphone
   const l = [...$('tirage').children].filter(b => !b.classList.contains('cache')); l.forEach((b, i) => { const a = i - (l.length - 1) / 2, plat = innerWidth <= 620; b.style.setProperty('--n', i); b.style.setProperty('--r', plat ? '0deg' : a * 4 + 'deg'); b.style.setProperty('--y', plat ? 0 : a * a * 5 + 'px'); });
@@ -714,8 +780,9 @@ function monteVitrine() {
   for (const [k, x, z, s, ry] of [['potions', 8.6, -5.6, 1.7, -.7], ['livre', -9.2, -5.4, 1.6, .5]]) { const o = maille(M.T[k], vitrine); o.scale.setScalar(s); pos(o, x, TABLE, z, ry); }
   for (const k of FLOTTE) { const g = carte3D(k); vitrine.add(g); g.scale.setScalar(1.02); flottent.push(g); }
   vitrine.traverse(o => o.layers.set(1)); scene.traverse(o => { if (o.isLight) o.layers.enable(1); }); taverne.traverse(o => o.layers.enable(1)); for (const o of [table, pm, ...persos.map(p => p.g), ...feux.flatMap(f => [f.fl, f.pied])]) o.traverse(q => q.layers.enable(1)); magie.couche(1);
+  carteR = Carte(scene, M, maille, mat, lin, TABLE); for (const l of [scene, taverne]) l.traverse(o => { if (o.isLight || l === taverne) o.layers.enable(2); }); for (const o of [table, pm, ...persos.map(p => p.g), ...feux.flatMap(f => [f.fl, f.pied])]) o.traverse(q => q.layers.enable(2)); magie.couche(2);
 }
-const MENUS = ['accueil', 'regle', 'paquet', 'qui', 'salon', 'choix', 'rideau'].map($);
+const MENUS = ['accueil', 'regle', 'paquet', 'qui', 'route', 'salon', 'choix', 'rideau'].map($);
 function scenique(dt, t) { // la caméra glisse un peu avec la souris ; les cartes tournent au-dessus des mains
   const v = vueMenu, r = innerWidth / innerHeight, d = Math.max(16.5, 20 / Math.max(.62, r)), k = Math.min(1, dt * 3); if (v.aspect !== r) { v.aspect = r; v.updateProjectionMatrix(); } souris.vx = (souris.vx || 0) + (souris.x - (souris.vx || 0)) * k; souris.vy = (souris.vy || 0) + (souris.y - (souris.vy || 0)) * k;
   v.position.set(souris.vx * 1.1 + Math.sin(t * .21) * .25, 3.4 - souris.vy * .5, -6 + d); v.lookAt(souris.vx * .25, 1.15, -6); v.updateMatrixWorld(); but.set(souris.vx * 5, 0, 2); if (Math.random() < dt * 7) magie.etin((Math.random() - .5) * 9, .2, -5 + Math.random() * 2, Math.random() < .5 ? '#c98bff' : '#4fe0bd', 0, .9, 0, 1.6, -.2, 1);
@@ -765,11 +832,13 @@ async function entree(prete) {
   if (finie) { c.classList.add('plein'); Sons.verse(1, 1.6); await dort(1.7); } else { c.classList.add('ouvre'); Sons.verse(.86, 3); await Promise.all([prete, dort(1.2)]); }
 }
 async function garnit() { // les modes de jeu, en cartes
-  const T = [...$('tirage').children]; await Promise.all(T.flatMap(b => ['/fond', '/fig'].map(s => Cartes.prepare(b.dataset.k + s))));
-  for (const b of T) { const D = Cartes.MENU[b.dataset.k]; b.innerHTML = `<div class="carte">${Cartes.html(b.dataset.k)}</div><small></small>`; b.setAttribute('aria-label', D.nom + '. ' + D.texte); b.style.setProperty('--lum', Cartes.fam(b.dataset.k).lum); b.onpointerenter = () => Sons.jouer('survol'); }
+  const T = [...$('tirage').children]; await Promise.all([...new Set([...T.map(b => b.dataset.k), 'mHistoire', 'mNouvelle'])].flatMap(k => ['/fond', '/fig'].map(s => Cartes.prepare(k + s))));
+  for (const b of T) { habille(b); b.style.setProperty('--lum', Cartes.fam(b.dataset.k).lum); b.onpointerenter = () => Sons.jouer('survol'); }
+}
+function habille(b, k = b.dataset.k) { b.dataset.k = k; const D = Cartes.MENU[k]; b.innerHTML = `<div class="carte">${Cartes.html(b.dataset.k)}</div><small></small>`; b.setAttribute('aria-label', D.nom + '. ' + D.texte);
 }
 async function ouverture() {
-  await Langue.prete; majSon(); await souffle(); chauffe(); monteVitrine(); await garnit(); // `prete` attend aussi les polices
+  await Langue.prete; majSon(); await souffle(); chauffe(); monteVitrine(); carteR.prepare(rendu, v => { image = 0; peintTout(0, v); image = 0; }, { cols: Chemin.genere(1), pas: [], permis: [0], images: ICONES, or: 5, titre: tr('Le chemin des rois'), police: Langue.titre, sens: Langue.dir }); await garnit(); // `prete` attend aussi les polices
   accueil(); if (!$('salon').classList.contains('cache')) $('accueil').classList.add('cache'); jeu = souffle().then(battre);
 }
 async function dresse() { // au début d'un duel : les cartes des deux paquets montent sur la table
@@ -795,9 +864,9 @@ function pas(dt, t) {
   fleche.visible = fleche.i >= 0 && !verrou && !!E; if (fleche.visible) { fleche.position.set(X(fleche.i), (E.b[fleche.i] ? (E.b[fleche.i].t === 'P' ? 1.15 : 1.7) : .55) + Math.abs(Math.sin(t * .004)) * .3, Z(fleche.i)); fleche.rotation.y = t * .002; }
   viseur.visible = !verrou && survol >= 0 && !!E; if (viseur.visible) viseur.position.set(X(survol), .012, Z(survol));
   const m = MENUS.some(e => !e.classList.contains('cache')) || !E && !$('reglages').classList.contains('cache'); if (m !== auMenu) { auMenu = m; Object.assign(panneau, { y: 1, vy: 0, tenu: false }); document.body.classList.toggle('auMenu', m); image = 0; relance('noir'); }
-  majSauts(dt); vivent(dt, t / 1000); bougeGrains(dt); magie.maj(dt, t / 1000); cadre(); if (auMenu) { scenique(dt, t / 1000); peintTout(t / 1000, vueMenu); } else peintTout(t / 1000);
+  majSauts(dt); vivent(dt, t / 1000); bougeGrains(dt); magie.maj(dt, t / 1000); cadre(); const r = auMenu && carteR && (!$('route').classList.contains('cache') || surCarte && !$('choix').classList.contains('cache')); /* la carte reste derrière le marché, le coffre… */ if (carteR && carteR.g.visible !== r) { carteR.g.visible = r; image = 0; } if (r) { suitRoute(dt, t / 1000); peintTout(t / 1000, carteR.vue); } else if (auMenu) { scenique(dt, t / 1000); peintTout(t / 1000, vueMenu); } else peintTout(t / 1000);
 }
 vignettes(); majSon(); { const n = parseInt(new URLSearchParams(location.search).get('perso')); if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname) && n >= 1 && n <= 4) assied(habit = PERSO_ROI[n - 1]); } // essai sur cet ordinateur seulement : ?perso=1 à 4 installe le personnage du roi 1 à 4, au menu comme en partie
 { const k = Salon.code(new URLSearchParams(location.search).get('salon')); if (k.length === 5) Langue.prete.then(() => { salon(); $('saisie').value = k; motS(tr('Ton ami t’attend : clique sur Rejoindre.')); }); } const pret = ouverture(); entree(pret).then(devoile); requestAnimationFrame(boucle);
-window.__gambit = { avis, expliqueP, parle, reglages, onglet, reg, etats, LECON, peintMenu: () => peintTout(0, vueMenu), pret, MIMES, FACE, ECARTE, get jeu() { return jeu; }, avance, get gele() { return gele; }, get finesse() { return finesse; }, accorde, regarde(x, z) { but.set(x, 0, z); }, objets, feux, tas, eventail, CHUTE, M, reprends() { manuel = false; avant = performance.now(); }, rendu, lampe, magie, persos, scene, get cote() { return cote; }, lanceDuo, tourne, vues, assied, miennes, aDeux, salon, Salon, fais, emote, joueCarte, contreRobot, cherche, niveau, glicko, forceBot, get mode() { return mode; }, get mime() { return enFace.mime; }, set noir(v) { force = v; }, set habit(n) { habit = n; if (n != null) assied(n); }, peintTout, atelier, get posees() { return posees; }, get E() { return E; }, get verrou() { return verrou; }, set vitesse(v) { vitesse = v; }, clicCase, prendCarte, agis, offre, IMG, duel, get course() { return course; }, camera, info: rendu.info };
+window.__gambit = { avis, expliqueP, parle, reglages, onglet, reg, etats, LECON, peintMenu: () => peintTout(0, vueMenu), pret, MIMES, FACE, ECARTE, get jeu() { return jeu; }, avance, get gele() { return gele; }, get finesse() { return finesse; }, accorde, regarde(x, z) { but.set(x, 0, z); }, objets, feux, tas, eventail, CHUTE, M, reprends() { manuel = false; avant = performance.now(); }, rendu, lampe, magie, persos, scene, get cote() { return cote; }, lanceDuo, tourne, vues, assied, miennes, aDeux, salon, Salon, fais, emote, joueCarte, contreRobot, cherche, niveau, glicko, forceBot, get mode() { return mode; }, get mime() { return enFace.mime; }, set noir(v) { force = v; }, set habit(n) { habit = n; if (n != null) assied(n); }, peintTout, atelier, get posees() { return posees; }, get E() { return E; }, get verrou() { return verrou; }, set vitesse(v) { vitesse = v; }, clicCase, prendCarte, agis, offre, IMG, duel, get course() { return course; }, set course(c) { course = c; }, route, entre, ici, sortie, get carteR() { return carteR; }, mystere, camera, info: rendu.info };
 })();

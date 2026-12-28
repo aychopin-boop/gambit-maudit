@@ -75,7 +75,7 @@ function issue(E) {
   if (peutJeter(E) || l.some(k => CARTES[k].donne) || ((!c || E.duo) && J.main.length > 1 && l.some(k => CARTES[k].nrg)) || l.some(k => !CARTES[k].hasard && toutesCibles(E, c, k).some(x => { const F = essaie(E, c, k, x); return !echec(F, c) || unPermis(F, c); }))) return 'carte';
   const p = J.main.filter(k => jouable(E, c, k)).map(k => prix(E, c, k)).sort((a, b) => a - b); return (!c || E.duo) && p.length > 1 && p[0] + p[1] <= J.energie ? 'carte' : 'mat'; // deux cartes à la suite : au joueur de chercher
 }
-function mat(E) { dit(E, 'mat', { c: E.tour }); tue(E, roiEn(E, E.tour), 'mat'); }
+function mat(E) { E.par = menaces(E, E.tour).map(i => E.b[i].t); dit(E, 'mat', { c: E.tour }); tue(E, roiEn(E, E.tour), 'mat'); }
 
 function tue(E, i, cause, par) {
   const p = E.b[i]; E.b[i] = null; if (p.t === 'R') E.fin = 1 - p.c; if (E.leger) return;
@@ -251,7 +251,7 @@ const HEROS = 4, POUVOIRS = ['Sa première carte payante de chaque duel coûte 1
 function deserte(E) {
   const coince = () => { const { tour, coups: n } = E; E.tour = 1; E.coups = 1; const r = echec(E, 1) && !legaux(E).length; E.tour = tour; E.coups = n; return r; };
   for (let n = E.fuite; n > 0 && E.fin == null; n--) { const e0 = echec(E, 0), e1 = echec(E, 1), mate = coince(), l = sienne(E, 0, p => p.t === 'P').filter(i => { const p = E.b[i]; E.b[i] = null; const non = (!e0 && echec(E, 0)) || (!e1 && echec(E, 1)) || (mate && !coince()); E.b[i] = p; return !non; });
-    if (!l.length) break; const i = pris(E, l), p = E.b[i]; E.b[i] = null; dit(E, 'deserte', { i, id: p.id }); }
+    if (!l.length) break; const i = pris(E, l), p = E.b[i]; E.b[i] = null; E.j[0].fuis = (E.j[0].fuis || 0) + 1; dit(E, 'deserte', { i, id: p.id }); }
   E.fuite = 0;
 }
 const plein = (E, c, k) => CARTES[k].prix - ((E.j[c].mieux || []).includes(k) ? 1 : 0), cadeau = (E, c, k) => E.j[c].perso === HEROS && !E.j[c].don && plein(E, c, k) > 0 && !offerte(E, c, k) && !gratuite(E, c);

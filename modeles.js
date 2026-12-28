@@ -35,6 +35,13 @@ const cercle = (n, r, f, d = 0) => { for (let i = 0; i < n; i++) { const a = i /
 
 // --- Pièces. Le roi adverse a sa propre allure (0 paysan, 1 malade, 2 givré, 3 fou)
 const socle = (g, k, r = .33) => g.c(k.b, 0, 0, 0, r, r * .96, .09, 9).c(k.d, 0, .09, 0, r * .86, r * .84, .035, 9).c(k.a, 0, .125, 0, r * .84, r * .6, .09, 9);
+function coiffeRoi(g, k, v) { // ce qui dit quel roi c'est
+  if (v === 0) { g.c('paille', 0, 1.05, 0, .37, .34, .045, 9).c('paille', 0, 1.08, 0, .2, .13, .2, 8).c('rouge', 0, 1.08, 0, .21, .2, .055, 8).c('vert', .17, 1.12, .08, .01, .04, .2, 4, [0, 0, -.5]); return; }
+  if (v === 3) { for (const s of [-1, 1]) g.c(s > 0 ? 'violet' : k.d, s * .19, 1.03, 0, .15, .02, .42, 6, [0, 0, -s * .95]).s('or', s * .43, 1.27, 0, .07); g.c(k.d, 0, 1.06, 0, .16, .02, .42, 6).s('or', 0, 1.5, 0, .075); return; }
+  const c = v === 2 ? 'glace' : v === 1 ? 'pusO' : k.e; g.c(c, 0, 1.05, 0, .19, .24, .11, 8).s(k.d, 0, 1.15, 0, .17, 1, .75, 1); cercle(v === 2 ? 7 : 4, .21, (x, z, a) => g.t(c, x, 1.14, z, .13, v === 2 ? .3 : .17, .05, .03, .03, [0, a, 0]), v === 2 ? 0 : Math.PI / 4);
+  if (v === 1) { for (const [x, y, z, r] of [[.14, .98, .1, .06], [-.13, .9, .13, .05], [.24, .55, .17, .07], [-.24, .38, .2, .06], [.1, .3, .26, .05], [-.2, 1.2, .1, .06]]) g.s('pus', x, y, z, r); }
+  if (v !== 2) g.b(c, 0, 1.24, 0, .075, .34, .075).b(c, 0, 1.38, 0, .25, .075, .075);
+}
 const PIECES = {
   P: (g, k) => { socle(g, k, .27); g.c(k.a, 0, .2, 0, .15, .09, .24, 8).c(k.d, 0, .42, 0, .15, .13, .05, 8).s(k.a, 0, .57, 0, .14, 1, 1, 1, 1).c(k.b, 0, .62, 0, .165, .02, .15, 7); },
   C: (g, k) => { socle(g, k, .32); g.t(k.a, 0, .2, -.03, .27, .34, .34, .2, .25, [.14, 0, 0]).t(k.a, 0, .48, .04, .2, .24, .27, .17, .22, [.35, 0, 0]).t(k.a, 0, .56, .22, .18, .16, .3, .13, .2, [.5, 0, 0]).b(k.b, 0, .5, .33, .14, .1, .1, [.5, 0, 0]);
@@ -50,14 +57,10 @@ const PIECES = {
   // Roi : bloc massif et carré, le plus haut, manteau à col de fourrure, barbe, grande couronne à croix
   R: (g, k, v) => { g.t(k.b, 0, 0, 0, .74, .1, .74, .7, .7).t(k.e, 0, .1, 0, .66, .05, .66, .62, .62).t(k.a, 0, .15, 0, .58, .62, .5, .46, .34).t(k.e, 0, .15, -.13, .68, .64, .32, .54, .2).t(k.b, 0, .15, -.15, .7, .1, .34, .68, .32).t(k.d, 0, .2, .235, .13, .5, .04, .07, .04, [-.13, 0, 0]);
     for (const s of [-1, 1]) g.s(k.b, s * .24, .78, 0, .14, 1, .75, 1.25); g.s(k.b, 0, .76, .12, .13, 1.3, .7, .8).s(k.b, 0, .76, -.13, .15, 1.4, .8, .8).b(k.a, 0, .82, 0, .25, .25, .24).t(k.b, 0, .72, .13, .1, .2, .06, .24, .1).b('noir', -.06, .97, .12, .04, .04, .02).b('noir', .06, .97, .12, .04, .04, .02);
-    if (v === 0) { g.c('paille', 0, 1.05, 0, .37, .34, .045, 9).c('paille', 0, 1.08, 0, .2, .13, .2, 8).c('rouge', 0, 1.08, 0, .21, .2, .055, 8).c('vert', .17, 1.12, .08, .01, .04, .2, 4, [0, 0, -.5]); return; }
-    if (v === 3) { for (const s of [-1, 1]) g.c(s > 0 ? 'violet' : k.d, s * .19, 1.03, 0, .15, .02, .42, 6, [0, 0, -s * .95]).s('or', s * .43, 1.27, 0, .07); g.c(k.d, 0, 1.06, 0, .16, .02, .42, 6).s('or', 0, 1.5, 0, .075); return; }
-    const c = v === 2 ? 'glace' : v === 1 ? 'pusO' : k.e; g.c(c, 0, 1.05, 0, .19, .24, .11, 8).s(k.d, 0, 1.15, 0, .17, 1, .75, 1); cercle(v === 2 ? 7 : 4, .21, (x, z, a) => g.t(c, x, 1.14, z, .13, v === 2 ? .3 : .17, .05, .03, .03, [0, a, 0]), v === 2 ? 0 : Math.PI / 4);
-    if (v === 1) { for (const [x, y, z, r] of [[.14, .98, .1, .06], [-.13, .9, .13, .05], [.24, .55, .17, .07], [-.24, .38, .2, .06], [.1, .3, .26, .05], [-.2, 1.2, .1, .06]]) g.s('pus', x, y, z, r); }
-    if (v !== 2) g.b(c, 0, 1.24, 0, .075, .34, .075).b(c, 0, 1.38, 0, .25, .075, .075); },
+    coiffeRoi(g, k, v); },
 };
 // c : couleur (0 blancs, 1 noirs). v : costume du roi adverse, absent pour le roi du joueur
-const piece = (t, c, v) => g => PIECES[t](g, CAMPS[c], v);
+let TAILLE = null; const piece = (t, c, v) => g => (TAILLE || PIECES)[t](g, CAMPS[c], v, { socle, cercle, coiffeRoi });
 const cachePieces = {}; const geoPiece = (t, c, v) => { if (t !== 'R') v = undefined; const k = t + c + v; return cachePieces[k] || (cachePieces[k] = F(piece(t, c, v))); };
 
 // --- Attributs posés sur les pièces, et décor des cases
@@ -305,7 +308,7 @@ const tunique = g => {
   g.dans(0, 1.02, .2, 1, 0, h => { h.t(ROUILLEO, 0, -.3, 0, .34, .62, .05, .56, .05).t('#c98a5a', 0, -.24, .02, .26, .5, .05, .46, .05); for (const [x, y, a] of [[-.27, .2, .5], [.27, .1, -.6], [-.2, -.2, -.3], [.2, -.24, .4], [.05, .3, 1.2]]) h.b('creme', x, y, .05, .03, .15, .03, [0, 0, a]); }, -.12); // l'insigne arraché, il reste les fils
   g.tube(CUIRO, [[-1.02, 1.5, -.02], [-.5, 1.2, .22], [.2, .7, .26], [.8, .24, .16], [1.1, -.1, 0]], [.08, .1, .1, .1, .08], 4).b('or', .2, .58, .3, .24, .24, .08, [0, 0, .9]);
   g.dans(2.85, 0, -1.5, 1, -.15, h => { h.l('boisC', [0, -3, 0], [0, 3, 0], .08, .07, 6); const pli = (x, d) => { const z = Math.sin(x * 4.2) * .13; return [[x, 2.92 - x * .1, z], [x, 2.4 - x * .12, z + .05], [x, 1.86 - x * .06 + d, z]]; }; h.loft(k => k % 2 ? BANDE : '#f6efdd', [0, .3, .6, .9, 1.15].map((x, i) => { const [a, b, c] = pli(x, i === 4 ? .3 : i % 2 * .08), e = p => [p[0], p[1], p[2] - .03]; return [a, b, c, e(c), e(b), e(a)]; })); }, .02, -.09); // drapeau blanc
-  g.dans(-2.95, 0, 1.45, 1, .7, h => { h.s('#8f3a2c', 0, .5, 0, .62, 1.05, .82, 1, 1).s('#a94a38', .1, .98, 0, .24, 1, .7, 1, 1); for (const s of [-1, 1]) h.t('#a94a38', .1 + s * .22, 1, 0, .1, .4, .1, .3, .06, [0, 0, -s * .9]); for (const [x, y, z] of [[.3, .5, .52], [-.2, .7, .48], [.05, .3, .56]]) h.s('creme', x, y, z, .07, 1, 1, .5); h.l('bois', [-1.05, .16, .5], [1.05, 1.5, -.35], .06, .055, 6).c('#d8b36a', -.62, 0, .72, .26, .22, .2, 8); }); // son baluchon
+  g.dans(-2.95, 0, 1.45, 1, .7, h => { h.s('#8f3a2c', 0, .5, 0, .62, 1.05, .82, 1, 1).c('#a94a38', 0, .88, 0, .3, .13, .3, 8); for (const s of [-1, 1]) h.t('#a94a38', s * .1, 1.26, s * .1, .1, .42, .1, .3, .06, [s * .9, 0, -s * .75]); for (const [x, y, z] of [[.3, .5, .52], [-.2, .7, .48], [.05, .3, .56]]) h.s('creme', x, y, z, .07, 1, 1, .5); h.l('bois', [-1.15, .54, 0], [.95, 1.84, 0], .06, .055, 6).s('#8f3a2c', 0, 1.24, 0, .17, 1.15, .95, 1.25).c('#d8b36a', -.62, 0, .72, .26, .22, .2, 8); }); // son baluchon
 };
 const camail = g => { cou(g, PALEO, .36); g.loft(k => k ? '#59616d' : 'fer', [anneau(2.12, .5, .46, -.14, .02), anneau(1.86, .7, .6, -.26, .04), anneau(1.6, 1.04, .78, -.42, .05), anneau(1.56, .96, .7, -.42, .05)]); };
 const DD = devantDe([-.06, .1, .82, .95, 1.1, .98], [-.74, .34, .52, 1.02, .8, .96]);
@@ -410,5 +413,6 @@ function enseigne(lignes) { // rend { geo, w, h, accroches } ; origine au centre
   return { geo, w, h, accroches: [-1, 1].map(s => [s * (w / 2 - .42), h / 2 + .38]) };
 }
 const CHAINE = F(g => { for (let i = 0; i < 34; i++) g.pose(new THREE.TorusGeometry(.13, .042, 4, 8), i % 2 ? '#59606b' : '#737c88', 0, .1 + i * .27, 0, [0, i % 2 ? Math.PI / 2 : 0, 0], 1, 1.45, 1); }); // de bas en haut
-return { F, enseigne, CHAINE, CAMPS, geoPiece, O: Object.fromEntries(Object.entries(O).map(([k, f]) => [k, F(f)])), GLACE, T, V, GENS: [SORCIER, BRIGAND, FERMIER, FOU, MAGE, DESERTEUR, DISEUSE], FOND, BORD, CENTRE, RAYON };
+const CAMPS0 = CAMPS.map(c => ({ ...c })), jeu = (l, taille) => { TAILLE = taille || null; CAMPS.forEach((c, i) => Object.assign(c, (l || CAMPS0)[i])); for (const k in cachePieces) delete cachePieces[k]; }; // change les couleurs des pièces, et leur forme avec `taille` (tresors.js, parures.js)
+return { F, enseigne, CHAINE, CAMPS, jeu, geoPiece, O: Object.fromEntries(Object.entries(O).map(([k, f]) => [k, F(f)])), GLACE, T, V, GENS: [SORCIER, BRIGAND, FERMIER, FOU, MAGE, DESERTEUR, DISEUSE], FOND, BORD, CENTRE, RAYON };
 })();

@@ -14,7 +14,7 @@ const Sons = (() => {
   const loin = f => () => { voie.connect(echo); f(); }, H = (a, b) => a + Math.random() * (b - a);
   // Sons enregistrés : ADPCM 4 bits, décodé au premier usage. Hauteur légèrement différente à chaque fois
   let index = null, corps = null; const prets = {}, PAS = [7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767];
-  const charge = fetch('bruits.bin?v=6').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => { const n = new DataView(b).getUint32(0, true); index = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))); corps = new Uint8Array(b, 4 + n); }).catch(() => {}); // sans ce fichier, il reste les sons fabriqués
+  const charge = fetch('bruits.bin?v=7').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => { const n = new DataView(b).getUint32(0, true); index = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))); corps = new Uint8Array(b, 4 + n); }).catch(() => {}); // sans ce fichier, il reste les sons fabriqués
   const decode = nom => { const [a, n] = index[nom], t = ac.createBuffer(1, n, 32000), d = t.getChannelData(0); let p = 0, i = 0; for (let k = 0; k < n; k++) { const o = corps[(a + k) >> 1], q = k & 1 ? o >> 4 : o & 15, s = PAS[i]; let e = s >> 3; if (q & 4) e += s; if (q & 2) e += s >> 1; if (q & 1) e += s >> 2; p = Math.max(-32768, Math.min(32767, q & 8 ? p - e : p + e)); i = Math.max(0, Math.min(88, i + [-1, -1, -1, -1, 2, 4, 6, 8][q & 7])); d[k] = p / 32768; } return t; };
   const pris = (nom, v = 1, vit = 1, q = 0) => { if (!index || !index[nom]) return; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = prets[nom] || (prets[nom] = decode(nom)); s.playbackRate.value = vit * (.95 + Math.random() * .1); g.gain.value = v * .62; s.connect(g).connect(voie); s.start(ac.currentTime + q); if (voie.duree) s.stop(voie.t + voie.duree + .15); voie.fin = Math.max(voie.fin, ac.currentTime + q + s.buffer.duration / vit); };
   let tourP = 0; const un = (nom, n) => nom + (1 + Math.floor(Math.random() * n)); // une prise au hasard : deux pions posés ne font jamais tout à fait le même bruit
@@ -52,7 +52,7 @@ const Sons = (() => {
     rireS: [.3, loin(() => pris('rireS', 1))],
     rireB: [.3, () => pris('rireB', 1)],
     rireP: [.3, () => pris('rireB', .9, .82)], // le Fermier : le même rire, plus lent et plus grave
-    rireF: [.3, loin(() => pris('rireS', 1, 1.3))], // le Fou : aigu et nerveux
+    rireF: [.3, loin(() => pris('rireF', 1))], // le Fou : un ricanement pincé, « hé hé hé »
     lancer: [.12, () => pris('toile1', .5, 1.15)],
     plante: [.05, () => { pris('lame', 1); pris('toc', .6, .8); }],
     envol: [.3, () => pris('toile2', .5, .85)],

@@ -767,7 +767,7 @@ $('reste').onclick = () => { Sons.jouer('choix'); reste(); }; $('pars').onclick 
 $('aide').onclick = () => { Sons.jouer('carte'); $('accueil').classList.add('cache'); $('regle').classList.remove('cache'); }; $('compris').onclick = () => { $('regle').classList.add('cache'); accueil(); };
 $('commencer').onclick = () => { Sons.lance(); nouvelle(); }; $('reprendre').onclick = () => { Sons.lance(); course = remet(lis(CLE)); $('accueil').classList.add('cache'); if (course.pas.length && course.etape) entre(); else route(); };
 function accueil() { Sons.ambiance('menu');
-  const c = lis(CLE), mot = (id, t) => { $(id).querySelector('small').textContent = t; }; $('reprendre').classList.toggle('cache', !c); const kH = c ? 'mNouvelle' : 'mHistoire'; if ($('commencer').dataset.k !== kH) habille($('commencer'), kH); if (c) mot('reprendre', c.pas && (!c.etape || c.pas.length % 3 !== 1) ? tr('Le chemin des rois') : ROIS[c.roi].nom); if (niveau.c) mot('rapide', tr('Niveau {n}', { n: niveau.c })); $('tuto').classList.toggle('sobre', !!(c || niveau.n || lis(CLE_T))); $('accueil').classList.remove('cache'); eventaille();
+  const c = lis(CLE), mot = (id, t) => { $(id).querySelector('small').textContent = t; }; $('reprendre').classList.toggle('cache', !c); const kH = c ? 'mNouvelle' : 'mHistoire'; if ($('commencer').dataset.k !== kH) coiffe($('commencer'), kH); if (c) mot('reprendre', c.pas && (!c.etape || c.pas.length % 3 !== 1) ? tr('Le chemin des rois') : ROIS[c.roi].nom); if (niveau.c) mot('rapide', tr('Niveau {n}', { n: niveau.c })); $('tuto').classList.toggle('sobre', !!(c || niveau.n || lis(CLE_T))); $('accueil').classList.remove('cache'); eventaille();
 }
 function eventaille() { // les modes en éventail, ou droits sur trois colonnes au téléphone
   const l = [...$('tirage').children].filter(b => !b.classList.contains('cache')); l.forEach((b, i) => { const a = i - (l.length - 1) / 2, plat = innerWidth <= 620; b.style.setProperty('--n', i); b.style.setProperty('--r', plat ? '0deg' : a * 4 + 'deg'); b.style.setProperty('--y', plat ? 0 : a * a * 5 + 'px'); });
@@ -833,9 +833,9 @@ async function entree(prete) {
 }
 async function garnit() { // les modes de jeu, en cartes
   const T = [...$('tirage').children]; await Promise.all([...new Set([...T.map(b => b.dataset.k), 'mHistoire', 'mNouvelle'])].flatMap(k => ['/fond', '/fig'].map(s => Cartes.prepare(k + s))));
-  for (const b of T) { habille(b); b.style.setProperty('--lum', Cartes.fam(b.dataset.k).lum); b.onpointerenter = () => Sons.jouer('survol'); }
+  for (const b of T) { coiffe(b); b.style.setProperty('--lum', Cartes.fam(b.dataset.k).lum); b.onpointerenter = () => Sons.jouer('survol'); }
 }
-function habille(b, k = b.dataset.k) { b.dataset.k = k; const D = Cartes.MENU[k]; b.innerHTML = `<div class="carte">${Cartes.html(b.dataset.k)}</div><small></small>`; b.setAttribute('aria-label', D.nom + '. ' + D.texte);
+function coiffe(b, k = b.dataset.k) { b.dataset.k = k; const D = Cartes.MENU[k]; b.innerHTML = `<div class="carte">${Cartes.html(b.dataset.k)}</div><small></small>`; b.setAttribute('aria-label', D.nom + '. ' + D.texte);
 }
 async function ouverture() {
   await Langue.prete; majSon(); await souffle(); chauffe(); monteVitrine(); carteR.prepare(rendu, v => { image = 0; peintTout(0, v); image = 0; }, { cols: Chemin.genere(1), pas: [], permis: [0], images: ICONES, or: 5, titre: tr('Le chemin des rois'), police: Langue.titre, sens: Langue.dir }); await garnit(); // `prete` attend aussi les polices

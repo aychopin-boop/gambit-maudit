@@ -53,6 +53,9 @@ const Sons = (() => {
     rireB: [.3, () => pris('rireB', 1)],
     rireP: [.3, () => pris('rireB', .9, .82)], // le Fermier : le même rire, plus lent et plus grave
     rireF: [.3, loin(() => pris('rireF', 1))], // le Fou : un ricanement pincé, « hé hé hé »
+    rireM: [.3, loin(() => pris('rireS', 1, .8))], // les héros : les mêmes voix, à une autre hauteur
+    rireD: [.3, () => pris('rireB', .8, 1.12)],
+    rireV: [.3, loin(() => pris('rireS', .9, 1.24))],
     lancer: [.12, () => pris('toile1', .5, 1.15)],
     plante: [.05, () => { pris('lame', 1); pris('toc', .6, .8); }],
     envol: [.3, () => pris('toile2', .5, .85)],

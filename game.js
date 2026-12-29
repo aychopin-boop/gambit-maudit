@@ -514,7 +514,7 @@ function affiche() {
   if (loupe && loupe.i >= 0) { const { i, k, c } = loupe; if (!carte && c === cote && J.main[i] === k) { loupe.b = $('main').children[i]; loupe.b.classList.add('vue'); $('loupe').querySelector('p').textContent = motMain(k); } else baisse(); }
   explique(); if (n > nMain) Sons.jouer(nMain ? 'pioche' : 'melange'); nMain = n; $('reliques').innerHTML = J.reliques.map(r => `<img src="${IMG[r]}" data-r="${r}" alt="${RELIQUES[r].nom}">`).join('');
   $('reliques').querySelectorAll('img').forEach(m => { m.onpointerenter = e => bulle(e, RELIQUES[m.dataset.r].nom, RELIQUES[m.dataset.r].texte); m.onpointerleave = () => bulle(); });
-  { const b = $('trie'), peut = !verrou && mode !== 'tuto' && mode !== 'defi' && Core.peutTrier(E, cote); if (!peut) tri = null; b.classList.toggle('cache', !peut); b.textContent = tri ? tr('Annuler') : tr('Jeter 2 cartes'); $('main').classList.toggle('tri', !!tri); if (tri) [...$('main').children].forEach((b, i) => { b.classList.remove('cher', 'attend'); b.classList.add('prete'); b.classList.toggle('prise', tri.includes(i)); }); }
+  { const b = $('trie'), peut = !verrou && mode !== 'tuto' && mode !== 'defi' && Core.peutTrier(E, cote); const fini = mode !== 'tuto' && mode !== 'defi' && E.fin == null && (J.melanges || 0) >= Core.MELANGES; if (!peut) tri = null; else if (ouvreT !== E) { ouvreT = E; annonce(tr('Défausse ouverte')); } b.classList.toggle('cache', !fini); b.setAttribute('aria-disabled', !peut); b.textContent = tri ? tr('Annuler') : tr('Jeter 2 cartes'); $('main').classList.toggle('tri', !!tri); if (tri) [...$('main').children].forEach((b, i) => { b.classList.remove('cher', 'attend'); b.classList.add('prete'); b.classList.toggle('prise', tri.includes(i)); }); }
   montrePouvoir(J); const bloque = !verrou && !Core.legaux(E).length; $('passe').classList.toggle('cache', !bloque); if (bloque) $('passe').textContent = Core.echec(E, cote) ? tr('Coucher mon roi') : mode !== 'tuto' && Core.bloque(E) ? tr('Déclarer pat') : tr('Passer le tour');
   $('main').classList.toggle('cachee', mode === 'local' && vuPar !== cote); if (verrou) dire(E.fin == null && E.tour !== cote && mode !== 'local' ? tr('{nom} réfléchit…', { nom: E.duo ? tr(PERSOS[gens()[1 - cote]]) : chef(E).nom }) : '');
   else if (tri) dire(tri.length ? tr('Choisis encore une carte') : tr('Choisis deux cartes à jeter'), tr('Tu en reprends une dans ta défausse'));
@@ -610,7 +610,7 @@ function aDeux() { // sur le même écran : chacun son personnage puis son paque
 // Salon : l'hôte est le camp 0 et tire la partie au sort
 let paquets = [null, null], gensL = [0, 1], encore = [false, false], hote = false;
 let recueE = 0;
-let tenuesL = [false, false], dosL = [0, 0]; const monDos = () => Tresors.mis('dos') ? 1 : 0; const VERSION = 10, motS = t => { $('motS').textContent = t; };
+let tenuesL = [false, false], dosL = [0, 0]; const monDos = () => Tresors.mis('dos') ? 1 : 0; const VERSION = 11, motS = t => { $('motS').textContent = t; };
 function salon() { rapide = false; $('titreS').textContent = tr('Contre un ami'); $('accueil').classList.add('cache'); $('choix').classList.add('cache'); $('salon').classList.remove('cache'); $('porte').classList.remove('cache'); $('hote').classList.add('cache'); motS(''); }
 function coupure(raison) { fermeTout(); offre(tr('Partie interrompue'), raison, [], null, [...(rapide && monPaquet ? [[tr('Autre adversaire'), () => { $('choix').classList.add('cache'); cherche(monPaquet); }]] : []), [tr('Retour à l’accueil'), () => { $('choix').classList.add('cache'); accueil(); }]]); }
 function debute() { if (!hote || !paquets[0] || !paquets[1]) return; const p = { classe: rapide ? 1 : 0, decks: paquets, gens: gensL.slice(), tenues: tenuesL.map(Number), dos: dosL.slice(), graine: alea(), noir: force ?? Math.random() < .5 }; encore = [false, false]; Salon.vide(); Salon.envoie({ t: 'go', ...p }); $('salon').classList.add('cache'); lanceDuo({ mode: 'ligne', cote: 0, ...p }); }
@@ -663,7 +663,9 @@ function promeut(m) {
 }
 const fermeP = () => $('promo').classList.add('cache');
 let tri = null; // les cartes choisies pour la défausse, ou null
-$('trie').onclick = () => { if (verrou || !E) return; const va = !tri; baisse(); annule(); tri = va ? [] : null; Sons.jouer('carte'); affiche(); };
+let ouvreT = null, finT = 0; const aideT = e => { if (!E || mode === 'tuto' || mode === 'defi') return; clearTimeout(finT); bulle(e, tr('Jeter 2 cartes'), tr('Quand les mélanges sont à 0 et que ta pioche est vide ou ta main pleine, tu peux jeter 2 cartes pour en reprendre une. Une fois par tour, jamais en échec.')); finT = setTimeout(bulle, 6000); };
+for (const n of ['tas', 'trie']) { $(n).onpointerenter = e => { if (e.pointerType === 'mouse') aideT(e); }; $(n).onpointerleave = e => { if (e.pointerType === 'mouse') bulle(); }; } $('tas').onclick = aideT;
+$('trie').onclick = e => { if (!E) return; if ($('trie').getAttribute('aria-disabled') === 'true') { Sons.jouer('non'); return aideT(e); } if (verrou) return; const va = !tri; baisse(); annule(); tri = va ? [] : null; Sons.jouer('carte'); affiche(); };
 function annule() { tri = null; carte = null; choisie = -1; affiche(); marquer(); }
 function clicCase(i) {
   if (verrou || !E) return; if (tri) return annule(); if (!$('promo').classList.contains('cache')) { fermeP(); return annule(); } if (mode === 'tuto' && !carte && (!etapeT().coup || !etapeT().coup.includes(i))) return Sons.jouer('non');

@@ -75,12 +75,12 @@ function issue(E) {
   if (peutJeter(E) || l.some(k => CARTES[k].donne) || ((!c || E.duo) && J.main.length > 1 && l.some(k => CARTES[k].nrg)) || l.some(k => !CARTES[k].hasard && toutesCibles(E, c, k).some(x => { const F = essaie(E, c, k, x); return !echec(F, c) || unPermis(F, c); }))) return 'carte';
   const p = J.main.filter(k => jouable(E, c, k)).map(k => prix(E, c, k)).sort((a, b) => a - b); return (!c || E.duo) && p.length > 1 && p[0] + p[1] <= J.energie ? 'carte' : 'mat'; // deux cartes à la suite : au joueur de chercher
 }
-function mat(E) { E.par = menaces(E, E.tour).map(i => E.b[i].t); dit(E, 'mat', { c: E.tour }); tue(E, roiEn(E, E.tour), 'mat'); }
+function mat(E) { E.par = menaces(E, E.tour).map(i => E.b[i].t); if (E.tour) souviens(E, 6); dit(E, 'mat', { c: E.tour }); tue(E, roiEn(E, E.tour), 'mat'); }
 
 function tue(E, i, cause, par) {
   const p = E.b[i]; E.b[i] = null; if (p.t === 'R') E.fin = 1 - p.c; if (E.leger) return;
   dit(E, 'mort', { id: p.id, i, cause, p }); const J = E.j[p.c]; if (p.t !== 'R' && !p.ref) J.morts.push(p.t); // un reflet ne revient pas
-  if (par && par.c === 0 && p.c === 1 && !p.ref && 'FTD'.includes(p.t) && E.j[0].perso === HEROS + 1) E.fuite = (E.fuite || 0) + 1;
+  if (par && par.c !== p.c && !p.ref && 'FTD'.includes(p.t) && E.j[par.c].perso === HEROS + 1) { E.fuite = (E.fuite || 0) + 1; E.fuyard = p.c; }
   if (p.t === 'P' && a(E, p.c, 'tirelire')) gagne(E, p.c, 1, 'tirelire'); if (p.t === 'D' && a(E, p.c, 'mouchoir')) gagne(E, p.c, 4, 'mouchoir');
   if (cause === 'prise' && par) { if (par.t === 'P' && a(E, par.c, 'couteau')) gagne(E, par.c, 2, 'couteau'); if (par.t === 'C' && a(E, par.c, 'dent')) { dit(E, 'relique', { c: par.c, r: 'dent' }); pioche(E, par.c, 1); } }
 }
@@ -238,7 +238,20 @@ const GARDES = [
   { nom: 'Le Passeur', regle: REGLE_G, prof: 2, flou: .4, rang: 'TC..R.FT', pions: '.PPPPPP.', deck: ['vol', 'sabotage', 'grappin', 'bourrasque', 'echange', 'gel', 'recrue', 'bouclier', 'gourde', 'brocante'] },
   { nom: 'L’Alchimiste', regle: REGLE_G, prof: 2, flou: .1, prudent: 1, rang: 'T..DRF..', pions: 'P.PPPP.P', deck: ['metamorphose', 'crapaud', 'recrue', 'couronne', 'conversion', 'foudre', 'elan', 'gourde', 'recrue', 'brocante'] },
 ];
-const chef = E => E.garde ? GARDES[E.garde - 1] : ROIS[E.roi]; // l'adversaire en solo : un roi ou un garde
+// Le dernier château, caché : le joueur affronte son double (`E.double`), avec son paquet, ses reliques et son pouvoir. Il s'ouvre si chaque roi a été battu avec sa propre arme (`ARMES`, dans l'ordre des rois)
+const ARMES = [['recrue', 'renfort'], ['infection', 'nuage'], ['gel', 'verglas'], ['seisme']], DUREE_D = 50, DOUBLE = { nom: 'Ton double', regle: 'Il a ton paquet, tes reliques, ton pouvoir et tes meilleurs enchaînements. Après 50 tours, la plus forte armée l’emporte.', prof: 3, flou: 0, prudent: 1 };
+const chef = E => E.double ? DOUBLE : E.garde ? GARDES[E.garde - 1] : ROIS[E.roi]; // l'adversaire en solo : un roi, un garde ou soi-même
+// La mémoire (`E.memo`, histoire seulement) : cartes = toutes celles jouées par le joueur, tours = [{ l : cartes du tour, v : ce que le tour a rapporté }]
+function souviens(E, bonus = 0) { const M = E.memo; if (!M || E.leger) return; if (bonus) { const d = M.tours[M.tours.length - 1]; if (d && d.n === E.n) d.v += bonus; return; } if (M.l.length) M.tours.push({ l: M.l, v: Math.round((evalue(E, 0) - M.s + (E.fin == null && echec(E, 1) ? 1 : 0)) * 10) / 10, n: E.n }); M.l = []; }
+// Les meilleurs enchaînements d'un duel gagné, ajoutés à ceux d'avant : [{ l, v }], douze au plus. Une carte seule n'est pas un enchaînement : la préférer lui faisait gâcher son énergie
+function retiens(vieux, E) { const o = {}; for (const { l, v } of [...(vieux || []), ...(E.memo ? E.memo.tours : [])]) { const q = l.filter(x => x !== 'brocante').slice(0, 4); if (q.length < 2 || v < .5) continue; const k = q.slice().sort().join(); if (!o[k] || o[k].v < v) o[k] = { l: q, v }; } return Object.values(o).sort((x, y) => y.v - x.v).slice(0, 12); }
+// Le double qui réfléchit : ce que la mémoire ajoute à l'envie de jouer la carte k. Elle départage des coups déjà raisonnables, elle ne lui fait jamais jouer n'importe quoi (voir `reflechit`)
+function memoire(E, c, k) {
+  const J = E.j[c], deja = E.suite || []; let g = 0;
+  for (const { l } of E.double) { if (!l.includes(k)) continue; const reste = l.slice(); let vu = 0; for (const x of deja) { const i = reste.indexOf(x); if (i >= 0) { reste.splice(i, 1); vu++; } } if (!reste.includes(k)) continue;
+    if (vu) g = Math.max(g, 1); else { const main = J.main.slice(), la = l.every(x => { const i = main.indexOf(x); return i >= 0 && main.splice(i, 1); }), cout = l.reduce((s, x) => s + prix(E, c, x) - (x === 'gourde' ? 2 : 0), 0); if (la && cout <= J.energie) g = Math.max(g, l[0] === k ? .9 : .3); } } return g;
+}
+const epargne = (E, c, k) => E.double.some(({ l }) => !l.includes(k) && l.every(x => E.j[c].main.includes(x)) && l.reduce((s, x) => s + prix(E, c, x), 0) <= E.j[c].energie + 2) ? .5 : 0; // un enchaînement presque prêt : il garde son énergie pour lui
 
 function nait(E, i, t, c, o) { E.b[i] = Object.assign({ id: ++E.ids, t, c, m: 1 }, o); dit(E, 'nait', { i, p: E.b[i] }); }
 function pioche(E, c, n) {
@@ -251,9 +264,9 @@ const MALEDICTIONS = ['Les rois commencent avec 3 énergies de plus.', 'La premi
 const HEROS = 4, POUVOIRS = ['Sa première carte payante de chaque duel coûte 1 énergie de moins.', 'Quand il prend un fou, une tour ou la dame, un pion adverse déserte.', 'Une fois par duel, elle jette sa main et repioche autant de cartes, plus une.'];
 // Le Déserteur : chaque fou, tour ou dame qu'il prend fait fuir un pion adverse (`E.fuite` : combien, compté par `tue`), jamais un pion dont le départ découvre un roi ou défait un mat
 function deserte(E) {
-  const coince = () => { const { tour, coups: n } = E; E.tour = 1; E.coups = 1; const r = echec(E, 1) && !legaux(E).length; E.tour = tour; E.coups = n; return r; };
-  for (let n = E.fuite; n > 0 && E.fin == null; n--) { const e0 = echec(E, 0), e1 = echec(E, 1), mate = coince(), l = sienne(E, 0, p => p.t === 'P').filter(i => { const p = E.b[i]; E.b[i] = null; const non = (!e0 && echec(E, 0)) || (!e1 && echec(E, 1)) || (mate && !coince()); E.b[i] = p; return !non; });
-    if (!l.length) break; const i = pris(E, l), p = E.b[i]; E.b[i] = null; E.j[0].fuis = (E.j[0].fuis || 0) + 1; dit(E, 'deserte', { i, id: p.id }); }
+  const f = E.fuyard, coince = () => { const { tour, coups: n } = E; E.tour = f; E.coups = 1; const r = echec(E, f) && !legaux(E).length; E.tour = tour; E.coups = n; return r; };
+  for (let n = E.fuite; n > 0 && E.fin == null; n--) { const e0 = echec(E, 0), e1 = echec(E, 1), mate = coince(), l = mienne(E, f, p => p.t === 'P').filter(i => { const p = E.b[i]; E.b[i] = null; const non = (!e0 && echec(E, 0)) || (!e1 && echec(E, 1)) || (mate && !coince()); E.b[i] = p; return !non; });
+    if (!l.length) break; const i = pris(E, l), p = E.b[i], J = E.j[1 - f]; E.b[i] = null; J.fuis = (J.fuis || 0) + 1; dit(E, 'deserte', { i, id: p.id }); }
   E.fuite = 0;
 }
 const plein = (E, c, k) => CARTES[k].prix - ((E.j[c].mieux || []).includes(k) ? 1 : 0), cadeau = (E, c, k) => E.j[c].perso === HEROS && !E.j[c].don && plein(E, c, k) > 0 && !offerte(E, c, k) && !gratuite(E, c);
@@ -267,24 +280,26 @@ function jouerCarte(E, iMain, cibles = []) {
   const c = E.tour, J = E.j[c], k = J.main[iMain], C = CARTES[k]; if (!C || !jouable(E, c, k) || cibles.length !== C.n) return false;
   for (let i = 0; i < C.n; i++) if (!C.cibles(E, c, cibles.slice(0, i)).includes(cibles[i])) return false;
   const moins = cadeau(E, c, k); J.energie -= prix(E, c, k); if (moins) { J.don = 1; dit(E, 'cadeau', { c }); } if (offerte(E, c, k)) J.offertes.splice(J.offertes.indexOf(k), 1); J.jouees++; J.main.splice(iMain, 1); dit(E, 'carte', { c, carte: k, cibles, i: iMain }); dit(E, 'energie', { c, n: J.energie });
+  if (E.memo && !c) { E.memo.cartes.push(k); E.memo.l.push(k); if (!E.garde && !E.double && !E.defi && ARMES[E.roi].includes(k) && !E.memo.arme) { E.memo.arme = 1; dit(E, 'arme', {}); } }
+  if (E.double && c) { E.suite = [...(E.suite || []), k]; const s = E.suite.slice().sort().join(), q = E.double.find(x => x.l.slice().sort().join() === s); if (q && !(E.dits || []).includes(s)) { E.dits = [...(E.dits || []), s]; dit(E, 'souvenir', { l: q.l }); } }
   C.effet(E, c, cibles); J.defausse.push(k); E.j.forEach(oublie); return true;
 }
 
 // --- Déroulement
-function nouveau({ roi = 0, deck = DEPART, reliques = [], graine = 1, noir = false, duo = null, niv = null, garde = 0, mieux = [], bonus = 0, perso, mal = 0 } = {}) { // garde : 1 à 3, un duel court ; mieux : cartes à 1 énergie de moins ; bonus : énergie de départ en plus pour l'adversaire ; // duo : paquet du camp 1, tenu par un humain ; // noir : le joueur a les noirs, l'adversaire commence, roi et dame échangent leurs places
-  const R = garde ? GARDES[garde - 1] : ROIS[roi], E = { b: Array(64).fill(null), sol: Array(64).fill(null), noir, tour: noir ? 1 : 0, n: noir ? 0 : 1, coups: 1, second: false, ep: null, rou: 0, fin: null, ids: 0, roi, ...(garde ? { garde } : {}), ...(mal ? { mal } : {}), duo: !!duo, ...(niv ? { niv } : {}), graine, evts: [], j: [] };
+function nouveau({ roi = 0, deck = DEPART, reliques = [], graine = 1, noir = false, duo = null, niv = null, garde = 0, mieux = [], bonus = 0, perso, mal = 0, double = null } = {}) { // garde : 1 à 3, un duel court ; mieux : cartes à 1 énergie de moins ; bonus : énergie de départ en plus pour l'adversaire ; // duo : paquet du camp 1, tenu par un humain ; // noir : le joueur a les noirs, l'adversaire commence, roi et dame échangent leurs places
+  const R = double ? { deck, reliques } : garde ? GARDES[garde - 1] : ROIS[roi], E = { b: Array(64).fill(null), sol: Array(64).fill(null), noir, tour: noir ? 1 : 0, n: noir ? 0 : 1, coups: 1, second: false, ep: null, rou: 0, fin: null, ids: 0, roi, ...(garde ? { garde } : {}), ...(mal ? { mal } : {}), ...(double ? { double } : {}), ...(duo ? {} : { memo: { cartes: [], tours: [], l: [], s: 0 } }), duo: !!duo, ...(niv ? { niv } : {}), graine, evts: [], j: [] };
   (noir ? 'TCFRDFCT' : 'TCFDRFCT').split('').forEach((t, x) => { for (const c of [0, 1]) { E.b[c * 56 + x] = { id: ++E.ids, t, c }; E.b[(c ? 48 : 8) + x] = { id: ++E.ids, t: 'P', c }; } });
   if (garde) for (let x = 0; x < 8; x++) for (const c of [0, 1]) { const q = noir ? 7 - x : x; if (R.rang[q] === '.') E.b[c * 56 + x] = null; else E.b[c * 56 + x].t = R.rang[q]; if (R.pions[q] === '.') E.b[(c ? 48 : 8) + x] = null; }
   [[deck, reliques], duo ? [duo, []] : [[...R.deck, ...melange(E, (R.plus || []).slice()).slice(0, 2)], R.reliques || []]].forEach(([d, r], c) => E.j.push({ energie: c === E.tour ? 0 : 1, pioche: melange(E, d.slice()), main: [], defausse: [], morts: [], jouees: 0, reliques: r.slice() }));
-  if (mal >= 4 && !garde) E.j[1].reliques.push(pris(E, VOLEES.filter(r => !E.j[1].reliques.includes(r))));
+  if (mal >= 4 && !garde) { const l = VOLEES.filter(r => !E.j[1].reliques.includes(r)); if (l.length) E.j[1].reliques.push(pris(E, l)); }
   for (const c of [0, 1]) { pioche(E, c, (a(E, c, 'manche') ? 5 : 3) - (!c && mal >= 3 ? 1 : 0)); if (a(E, c, 'cierge')) E.j[c].energie += 2; if (a(E, c, 'enclume')) for (const i of mienne(E, c, p => p.t === 'T')) change(E, i, { bou: 99 }); }
-  if (mieux.length) E.j[0].mieux = mieux.slice(); E.j[1].energie += bonus + (mal >= 1 && !garde ? 3 : 0); if (perso != null) E.j[0].perso = perso; debut(E); E.evts.length = 0; return E;
+  if (mieux.length) E.j[0].mieux = mieux.slice(); E.j[1].energie += bonus + (mal >= 1 && !garde ? 3 : 0); if (perso != null) E.j[0].perso = perso; if (double) { if (mieux.length) E.j[1].mieux = mieux.slice(); if (perso != null) E.j[1].perso = perso; } debut(E); E.evts.length = 0; return E;
 }
-function debut(E) { E.coups = 1; E.second = false; E.rou = 0; const gain = (E.tour && !E.duo && chef(E).pauvre && E.n % 2 ? 0 : 1) + (E.mal >= 5 && E.tour && !E.garde && E.n % 3 === 0 ? 1 : 0); if (gain) gagne(E, E.tour, gain); if (a(E, E.tour, 'de') && E.j[E.tour].main.length < 2) { dit(E, 'relique', { c: E.tour, r: 'de' }); pioche(E, E.tour, 1); } pioche(E, E.tour, 1); dit(E, 'tour', { c: E.tour, n: E.n }); }
+function debut(E) { E.coups = 1; E.second = false; E.rou = 0; if (E.double) E.suite = []; if (E.memo && !E.tour) E.memo.s = evalue(E, 0); const gain = (E.tour && !E.duo && chef(E).pauvre && E.n % 2 ? 0 : 1) + (E.mal >= 5 && E.tour && !E.garde && E.n % 3 === 0 ? 1 : 0) + (E.double && E.tour && E.n % 4 === 0 ? 1 : 0); if (gain) gagne(E, E.tour, gain); if (a(E, E.tour, 'de') && E.j[E.tour].main.length < 2) { dit(E, 'relique', { c: E.tour, r: 'de' }); pioche(E, E.tour, 1); } pioche(E, E.tour, 1); dit(E, 'tour', { c: E.tour, n: E.n }); }
 function finTour(E) {
-  if (E.fin != null) return; const c = E.tour; if (a(E, c, 'clochette') && echec(E, 1 - c)) gagne(E, c, 1, 'clochette');
+  if (E.fin != null) return; const c = E.tour; if (!c) souviens(E); if (a(E, c, 'clochette') && echec(E, 1 - c)) gagne(E, c, 1, 'clochette');
   for (let i = 0; i < 64; i++) { const p = E.b[i]; if (!p || p.c !== c) continue; if (p.gel) majP(E, i, { gel: p.gel - 1 }); if (p.bou && p.bou < 99) majP(E, i, { bou: p.bou - 1 }); if (p.ref) { if (p.ref <= 1) tue(E, i, 'reflet'); else change(E, i, { ref: p.ref - 1 }); } }
-  E.rou = 0; E.tour = 1 - c; if (!E.tour) { manche(E); if (E.garde && !E.leger && E.fin == null && E.n > DUREE) { const f = E.b.reduce((t, p) => t + (p && p.t !== 'R' ? VAL[p.t] * (p.c ? -1 : 1) : 0), 0); E.temps = 1; E.fin = f >= 0 ? 0 : 1; return; } } else if (E.mal >= 2 && !E.garde) hante(E); debut(E);
+  E.rou = 0; E.tour = 1 - c; if (!E.tour) { manche(E); if ((E.garde || E.double) && !E.leger && E.fin == null && E.n > (E.double ? DUREE_D : DUREE)) { const f = E.b.reduce((t, p) => t + (p && p.t !== 'R' ? VAL[p.t] * (p.c ? -1 : 1) : 0), 0); E.temps = 1; E.fin = f >= 0 ? 0 : 1; return; } } else if (E.mal >= 2 && !E.garde) hante(E); debut(E);
 }
 // Où le roi envoie sa magie, au début du tour du joueur : jamais au hasard. Givré gèle la pièce dont l'absence coûte le plus, sans jamais fabriquer un mat ; Malade pourrit la case du centre sous la plus belle pièce
 function viseGel(E) {
@@ -353,7 +368,7 @@ function fragile(F, c) {
     for (const n of coups(A)) { const B = Object.assign({}, A, { b: A.b.slice() }); jouerCoup(B, n); if (B.fin != null) continue; if (!echec(B, c)) continue; B.tour = c; B.coups = 1; if (!echec(B, 1 - c) && !unPermis(B, c)) return true; } } return false;
 }
 // --- Le défi du jour : `E.defi`, mat en deux tours. Trois cartes en main, pas de pioche, l'adversaire n'a pas de cartes : rien n'est laissé au hasard, tout se vérifie
-const copie = E => ({ ...E, b: E.b.slice(), sol: E.sol.slice(), j: E.j.map(J => ({ ...J, main: J.main.slice(), defausse: J.defausse.slice(), morts: J.morts.slice() })), evts: [] });
+const copie = E => ({ ...E, b: E.b.slice(), sol: E.sol.slice(), j: E.j.map(J => ({ ...J, main: J.main.slice(), defausse: J.defausse.slice(), morts: J.morts.slice() })), memo: null, evts: [] });
 const joueT = (E, m) => { const F = copie(E); if (m) jouerCoup(F, m); else F.coups = 0; if (F.coups <= 0 && F.fin == null) finTour(F); F.evts = []; return F; };
 const trace = E => E.b.map((p, i) => { const s = E.sol[i]; return (p ? p.t + p.c + (p.gel || '') + (p.cav ? 'v' : '') + (p.cour ? 'k' : '') + (p.pie ? 'x' : '') + (p.bou ? 'b' : '') + (p.ref || '') : '') + (s ? s.k + s.n : ''); }).join() + E.j[0].main.slice().sort() + E.j[0].energie + '/' + E.coups + E.rou + E.ep + E.tour;
 // Toutes les façons de jouer des cartes avant de bouger : f(état, suite des cartes). S'arrête dès que f rend vrai
@@ -378,7 +393,7 @@ function pareDefi(E) { // la meilleure défense : un coup après lequel il n'y a
 }
 const ia = (E, niv = E.niv || chef(E)) => { if (E.defi) return pareDefi(E); RAGE = E.tour ? niv.rage || 0 : 0; try { return reflechit(E, niv); } finally { RAGE = 0; } };
 function reflechit(E, niv) { // rend { carte, cibles } ou { coup } ou {} s'il n'y a rien à faire
-  const c = E.tour, J = E.j[c], essais = [], l = legaux(E), coince = !l.length && echec(E, c), prof = niv.prof;
+  const c = E.tour, J = E.j[c], essais = [], l = legaux(E), coince = !l.length && echec(E, c), prof = niv.prof, soi = c && E.double, envieM = k => soi ? memoire(E, c, k) - epargne(E, c, k) : 0;
   if (E.coups === 1 && !E.rou) {
     const base = cherche(leger(E), 2, -9999, 9999), vus = new Set(); let haut = 0;
     J.main.forEach((k, i) => {
@@ -386,9 +401,10 @@ function reflechit(E, niv) { // rend { carte, cibles } ou { coup } ou {} s'il n'
       if (CARTES[k].hasard) { const v = CARTES[k].vaut(J, E.j[1 - c]); if (coince ? CARTES[k].donne : v > 0) essais.push({ g: Math.max(v, .05 + prixC * .3) - prixC * .3, carte: i, cibles: [] }); return; }
       const t = toutesCibles(E, c, k).map(cibles => { const F = essaie(E, c, k, cibles); return { F, cibles, s: evalue(F, c) + Math.random() * .05 }; }).filter(({ F }) => !coince || !echec(F, c) || unPermis(F, c)).sort((x, y) => y.s - x.s).slice(0, 7);
       const envie = CARTES[k].attrait ? CARTES[k].attrait(J) : 0; if (envie < -1) return;
-      const cout = base + .3 * prixC + .15 - envie; for (const { F, cibles } of t) if (!echec(F, c) || unPermis(F, c)) { const g = cherche(F, 2, cout + Math.max(0, haut), 9999) - cout; haut = Math.max(haut, g); essais.push({ g, carte: i, cibles }); } // sous `haut`, la valeur exacte ne sert à rien
+      const cout = base + .3 * prixC + .15 - envie; for (const { F, cibles } of t) if (!echec(F, c) || unPermis(F, c)) { const g = cherche(F, 2, cout + (soi ? -.9 : Math.max(0, haut)), 9999) - cout; haut = Math.max(haut, g); essais.push({ g, carte: i, cibles }); } // sous `haut`, la valeur exacte ne sert à rien
     });
-    essais.sort((x, y) => y.g - x.g); if (essais.length && essais[0].g > 0) return { carte: essais[0].carte, cibles: essais[0].cibles };
+    if (soi) for (const e of essais) if (e.g > -.9) e.g += envieM(J.main[e.carte]); // jamais une carte qui lui coûterait une pièce
+    essais.sort((x, y) => y.g - x.g); if (essais.length && essais[0].g > 0) return { carte: essais[0].carte, cibles: essais[0].cibles }; if (peutJeter(E) && (coince || (E.double && J.main.length > 2 && !J.main.some(k => jouable(E, c, k)) && E.n > 3))) return { jette: 1 };
   }
   const flou = Math.random() < (niv.bourde || 0) ? 4 : niv.flou; // bourde : chance, à chaque coup, de jouer sans bien regarder
   const notes = []; let best = null, al = -9999; for (const m of l) m.w = poids(E, m); l.sort((x, y) => y.w - x.w);
@@ -400,7 +416,7 @@ function reflechit(E, niv) { // rend { carte, cibles } ou { coup } ou {} s'il n'
   return best ? { coup: { a: best.a, d: best.d, k: best.k } } : {};
 }
 
-return { copie, joueT, trace, avecCartes, estMat, coupMat, matEnUn, repliques, HEROS, POUVOIRS, MALEDICTIONS, peutJeter, jette, VAL, NOMS, CARTES, RELIQUES, DEPART, ROIS, GARDES, DUREE, chef, ENERGIE_MAX, MAIN_MAX, nouveau, coups, coupsDe, jouerCoup, jouerCarte, jouable, prix, finTour, ia, menaces, echec, legaux, legauxDe, issue, mat, evalue };
+return { ARMES, DUREE_D, DOUBLE, retiens, copie, joueT, trace, avecCartes, estMat, coupMat, matEnUn, repliques, HEROS, POUVOIRS, MALEDICTIONS, peutJeter, jette, VAL, NOMS, CARTES, RELIQUES, DEPART, ROIS, GARDES, DUREE, chef, ENERGIE_MAX, MAIN_MAX, nouveau, coups, coupsDe, jouerCoup, jouerCarte, jouable, prix, finTour, ia, menaces, echec, legaux, legauxDe, issue, mat, evalue };
 })();
 if (typeof module !== 'undefined') module.exports = Core;
 else if (typeof document === 'undefined' && typeof self !== 'undefined') self.onmessage = e => self.postMessage(Core.ia(e.data));

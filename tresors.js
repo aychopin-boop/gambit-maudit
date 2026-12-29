@@ -39,6 +39,7 @@ const LISTE = [
   { id: 'cire', nom: 'Le Sceau rouge', but: 'Bats les quatre rois sous trois malédictions.', si: f => f.roi === 3 && f.mal >= 3, camps: [{ a: '#f6e7cc', b: '#d9bd92', d: '#b5261f', e: '#e2a63a' }, { a: '#5c1a1c', b: '#3f1013', d: '#e2a63a', e: '#f0c25a' }], cases: [['#94443a', '#8b3e35', '#9d4b41'], ['#eed8b6', '#e7cea8', '#f4e2c4']] },
   { id: 'corbeau', sorte: 'table', nom: 'Le Corbeau', but: 'Bats les quatre rois sous quatre malédictions.', si: f => f.roi === 3 && f.mal >= 4 },
   { id: 'eclipse', nom: 'L’Éclipse', but: 'Bats les quatre rois sous les cinq malédictions.', si: f => f.roi === 3 && f.mal >= 5, camps: [{ a: '#fdf3d4', b: '#e6cd8c', d: '#e58a2a', e: '#ffcf4a' }, { a: '#2b2440', b: '#1a1529', d: '#ff7a3a', e: '#ffcf4a' }], cases: [['#4d4468', '#463e60', '#554b71'], ['#d6cbe0', '#cdc1d9', '#dfd6e7']] },
+  { id: 'reflet', nom: 'Le Reflet', but: 'Trouve le dernier château et bats celui qui t’y attend.', si: f => f.roi === 4, camps: [{ a: '#eef2fb', b: '#aab4d2', d: '#7a4fc0', e: '#dfe6f7' }, { a: '#3a2f58', b: '#251d3c', d: '#a9b8ee', e: '#c9d2f4' }], cases: [['#6f6a9a', '#676291', '#7872a4'], ['#d9dcee', '#d0d4e8', '#e2e5f4']] },
 ];
 let S = {}; try { S = JSON.parse(localStorage.getItem(CLE)) || {}; } catch {}
 S = { eus: {}, porte: {}, mis: {}, jeu: '', duels: 0, ligne: 0, prises: 0, serie: 0, heros: [], ...S }; const sauve = () => { try { localStorage.setItem(CLE, JSON.stringify(S)); } catch {} };

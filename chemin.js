@@ -1,7 +1,7 @@
 // Le chemin entre les rois : tracé tiré au sort (toujours le même pour une même graine) et dessin de la carte au trésor. Pas de texte ici : il est dans game.js.
 // Dix colonnes : roi, puis trois fois (deux étapes au choix, roi). Une étape = { t : roi | garde | marche | feu | coffre | mystere, r : numéro du roi ou du garde, v : étapes suivantes possibles }
 const Chemin = (() => {
-const L = 1800, H = 860;
+const L = 1800, H = 860, SUITE = 370, REPLI = 30; // SUITE : le bout de carte caché, à droite ; REPLI : ce qu'il glisse sous la carte
 const des = g => () => { g = (g + 0x6d2b79f5) | 0; let t = Math.imul(g ^ g >>> 15, 1 | g); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const bat = (l, d) => l.map(x => [d(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
 function genere(graine) {
@@ -12,9 +12,11 @@ function genere(graine) {
   }
   return cols;
 }
+// Le dernier château, ajouté quand le secret est trouvé (`Core.ARMES`)
+const secret = cols => { cols[9][0].v = [0]; cols.push([{ t: 'roi', r: 4, v: [] }]); return cols; };
 const jeu = (c, i, k) => { const v = Math.sin(c * 41.3 + i * 17.7 + k * 7.1) * 43758.5; return (v - Math.floor(v) - .5) * 2; }; // petit décalage, pour que rien ne soit aligné
 const ROIS_Y = [64, -46, 58, -22], milieu = c => { const k = c / 3, n = Math.min(2, Math.floor(k)); return 452 + ROIS_Y[n] + (ROIS_Y[n + 1] - ROIS_Y[n]) * (k - n); };
-const place = (cols, c, i) => cols[c].length === 1 ? [150 + c * 166, milieu(c)] : [150 + c * 166 + jeu(c, i, 0) * 13, milieu(c) + (i - 1) * 203 + jeu(c, i, 1) * 15];
+const place = (cols, c, i) => c > 9 ? [L + 178, 452] : cols[c].length === 1 ? [150 + c * 166, milieu(c)] : [150 + c * 166 + jeu(c, i, 0) * 13, milieu(c) + (i - 1) * 203 + jeu(c, i, 1) * 15];
 // Un sentier qui serpente entre deux étapes : une suite de points. c = -1 : l'arrivée du voyageur, depuis le bord de la carte
 function sentier(cols, c, i, j) {
   const a = c < 0 ? DEPART : place(cols, c, i), b = place(cols, c + 1, j), x = b[0] - a[0], y = b[1] - a[1], N = 34, h = k => jeu(c + 2, i * 3 + j, k), n = Math.hypot(x, y) > 230 ? 1.5 : 1, A = (19 + h(3) * 5) * (h(4) < 0 ? -1 : 1), g = u => { const w = u * u * (3 - 2 * u); return [a[0] + x * u, a[1] + y * w]; };
@@ -33,6 +35,7 @@ const ROSE = [1688, 764], OR = [124, 142], DEPART = [112, 772], TITRE = [900, 74
 // Tout ce qui décore la carte, loin des étapes et des sentiers. `relief` : figurines posées dessus (carte.js) ; le reste est dessiné à l'encre
 const RELIEFS = [['ferme', 'moulin', 'ble', 'ble', 'meule', 'pommier'], ['mort', 'champi', 'mort', 'roseau', 'cabane', 'champi'], ['mont', 'sapin', 'mont', 'sapin', 'sapin', 'glacon'], ['tente', 'manege', 'mat', 'tente', 'ballons', 'mat']], TAILLES = { mont: 66, ferme: 58, moulin: 54, tente: 58, manege: 60, cabane: 54, pommier: 44, mort: 44, sapin: 38, champi: 42, ble: 34, meule: 36, roseau: 40, glacon: 38, mat: 44, ballons: 40 };
 function decor(cols) {
+  if (cols.length < 11) cols = secret([...cols.slice(0, 9), [{ ...cols[9][0] }]]); // la place du dernier sentier est gardée libre : rien ne bouge quand il apparaît
   const d = des(23), l = [], routes = []; for (let c = -1; c < cols.length - 1; c++) (c < 0 ? [{ v: [0] }] : cols[c]).forEach((e, i) => { for (const j of e.v) for (const p of sentier(cols, c, i, j)) routes.push(p); });
   const cases = cols.flatMap((q, c) => q.map((e, i) => [...place(cols, c, i), e.t === 'roi' ? 112 : 56])); cases.push([...DEPART, 58]);
   const libre = (x, y, r, haut) => x > 40 + r && x < L - 40 - r && y > 36 + r * .7 && y < H - 34 - r * .6 && Math.abs(x - riviere(y)) > r + 26 && !(Math.abs(x - TITRE[0]) < TITRE[2] + r && y - haut < TITRE[1] + TITRE[3]) && Math.hypot(x - ROSE[0], y - ROSE[1]) > 92 + r && Math.hypot(x - OR[0], y - OR[1]) > 84 + r
@@ -40,6 +43,21 @@ function decor(cols) {
   const n = [0, 0, 0, 0]; for (let k = 0; k < 4200; k++) { const x = d() * L, y = d() * H, p = pays(x), t = RELIEFS[p][n[p] % 6], s = .85 + d() * .3, r = TAILLES[t] * s; if (n[p] < 11 && libre(x, y, r * .86, r * .5)) { l.push({ k: t, x, y, s, r, p, a: d(), relief: 1 }); n[p]++; } else if (n[p] < 11 && k % 90 === 89) n[p]++; }
   for (let k = 0; k < 1500 && l.length < 150; k++) { const x = d() * L, y = d() * H; if (libre(x, y, 15, 0)) l.push({ k: Math.floor(d() * 3), x, y, s: .8 + d() * .5, r: 17, p: pays(x), a: d() }); }
   return l;
+}
+const voie = (o, fil, e, SEPIA, C) => { o.t(fil(e.l), 25, SEPIA).t(fil(e.l), 20, '#e2c593'); if (e.pris) o.t(fil(e.t), 9, C.rougeO).t(fil(e.t), 5.500, C.rouge); else { o.g.setLineDash([11, 13]); o.t(fil(e.l), 4.500, '#8a5328'); o.g.setLineDash([]); } };
+// Le bout caché : la nuit, des étoiles, un château et son reflet dans un lac noir. Mêmes coordonnées que la carte ; il commence `REPLI` avant son bord
+function dessineSuite(cv, cols, pas) {
+  const I = Illustrations, k = cv.width / (SUITE + REPLI), g = cv.getContext('2d'), o = I.outil(g), C = I.C, SEPIA = '#4a2f3a', d = des(19), X = L - REPLI, F = L + SUITE, n = v => v.toFixed(1); g.setTransform(k, 0, 0, k, -X * k, 0); g.globalAlpha = 1; g.setLineDash([]);
+  const q = g.createLinearGradient(X, 0, F, 0); q.addColorStop(0, '#b98d58'); q.addColorStop(.3, '#c9a578'); q.addColorStop(.75, '#a98b86'); q.addColorStop(1, '#7d6470'); g.fillStyle = q; g.fillRect(X, 0, SUITE + REPLI, H);
+  for (let i = 0; i < 34; i++) { const x = X + 60 + d() * SUITE, y = d() * H, r = 50 + d() * 110, c = ['#4a3f73', '#6a3f63', '#2f3a5c'][Math.floor(d() * 3)], v = g.createRadialGradient(x, y, r * .2, x, y, r); v.addColorStop(0, c + '44'); v.addColorStop(.8, c + '2a'); v.addColorStop(1, c + '00'); g.fillStyle = v; g.beginPath(); g.arc(x, y, r, 0, 6.3); g.fill(); }
+  for (let i = 0; i < 520; i++) { g.fillStyle = d() < .6 ? '#4a2f3a' : '#f3dfc0'; g.globalAlpha = .05 + d() * .12; g.fillRect(X + d() * (SUITE + REPLI), d() * H, 2 + d() * 14, 1.5); } g.globalAlpha = 1;
+  const [cx, cy] = place(cols, 10, 0); o.f(I.cer(cx, cy, 152), '#3d3a5c', 0, 0); for (let i = 0; i < 15; i++) { const a = i / 15 * 6.283 + d() * .2, R = 118 + d() * 24; o.t(`M${n(cx + Math.cos(a) * R - 12)} ${n(cy + Math.sin(a) * R)}q6 -5 12 0t12 0`, 2.2, '#8f8cb8'); } // le lac noir
+  for (let i = 0; i < 26; i++) { const x = L + 24 + d() * (SUITE - 90), y = 66 + d() * (H - 132); if (Math.hypot(x - cx, y - cy) > 176 && !(x < cx && Math.abs(y - cy) < 60)) o.a(x, y, .5 + d() * .8, d(), p => p.f(I.astre(0, 0, 9, .3, 4), i % 3 ? '#f3dfb0' : '#d9a336', 0, 0)); }
+  o.a(cx + 60, 128, 1, .3, p => p.f('M-8 -44A44 44 0 1 0 34 22A36 36 0 1 1 -8 -44Z', '#f3dfb0', 3, 0)); // la lune
+  const fil = l => l.map((p, i) => (i ? 'L' : 'M') + n(p[0]) + ' ' + n(p[1])).join(''), e = { l: sentier(cols, 9, 0, 0).filter(p => Math.hypot(p[0] - cx, p[1] - cy) > ROND - 10), t: trajet(cols, 9, 0, 0), pris: pas.length > 10 };
+  o.t(I.cer(cx, cy, ROND), 25, SEPIA).t(I.cer(cx, cy, ROND), 20, '#c9a890').f(I.cer(cx, cy, ROND - 12), '#6f6488', 2.5, 0); voie(o, fil, e, '#6a4020', C);
+  const v = g.createLinearGradient(X, 0, X + 150, 0); v.addColorStop(0, '#6a3a1290'); v.addColorStop(1, '#6a3a1200'); g.fillStyle = v; g.fillRect(X, 0, 150, H); for (const [y, h] of [[0, 26], [H - 26, 26]]) { g.fillStyle = '#3a1f2055'; g.fillRect(X, y, SUITE + REPLI, h); }
+  o.t(`M${X} 24H${F - 30}V${H - 24}H${X}`, 5, SEPIA).t(`M${X} 40H${F - 46}V${H - 40}H${X}`, 2, SEPIA); let fr = ''; for (let x = L; x < F - 60; x += 20) fr += `M${x} 40l5 -9l5 9M${x} ${H - 40}l5 9l5 -9`; for (let y = 60; y < H - 60; y += 20) fr += `M${F - 46} ${y}l9 5l-9 5`; o.t(fr, 2, SEPIA); for (const y of [32, H - 32]) o.f(I.astre(F - 38, y, 17, .5, 4), 'or', 3, 0);
 }
 // Le parchemin. `titre` et `police` : le cartouche. Quatre pays (champs, marais, neige, fête foraine), la rivière, les sentiers, et en rouge le chemin déjà fait
 function dessine(cv, cols, pas, deco, titre, police, sens = 'ltr') {
@@ -66,7 +84,7 @@ function dessine(cv, cols, pas, deco, titre, police, sens = 'ltr') {
   // Les sentiers : bord d'encre, terre claire, empreintes ; un pont de planches au-dessus de la rivière
   const fil = l => l.map((p, i) => (i ? 'L' : 'M') + n(p[0]) + ' ' + n(p[1])).join(''), tous = []; for (let c = -1; c < cols.length - 1; c++) (c < 0 ? [{ v: [0] }] : cols[c]).forEach((e, i) => { for (const j of e.v) tous.push({ l: dehors(cols, c, i, j), t: trajet(cols, c, i, j), pris: c < 0 ? pas.length > 0 : pas[c] === i && pas[c + 1] === j, passe: c < pas.length - 1 }); }); tous.sort((a, b) => a.pris - b.pris);
   const chateaux = cols.flatMap((q, c) => q.length === 1 ? [[...place(cols, c, 0), q[0].r]] : []), cercle = r => chateaux.map(([x, y]) => I.cer(x, y, r)).join('');
-  for (const e of tous) o.t(fil(e.l), 25, e.passe && !e.pris ? '#6a402050' : SEPIA); o.t(cercle(ROND), 25, SEPIA); for (const e of tous) o.t(fil(e.l), 20, '#ecd3a0'); o.t(cercle(ROND), 20, '#ecd3a0'); for (const [x, y, r] of chateaux) o.f(I.cer(x, y, ROND - 12), ['#c3bd5c', '#8c9a58', '#d3e6ea', '#c99ab8'][r], 2.5, 0);
+  for (const e of tous) o.t(fil(e.l), 25, e.passe && !e.pris ? '#6a402050' : SEPIA); o.t(cercle(ROND), 25, SEPIA); for (const e of tous) o.t(fil(e.l), 20, '#ecd3a0'); o.t(cercle(ROND), 20, '#ecd3a0'); for (const [x, y, r] of chateaux) o.f(I.cer(x, y, ROND - 12), ['#c3bd5c', '#8c9a58', '#d3e6ea', '#c99ab8', '#6f6488'][r], 2.5, 0);
   for (const { l } of tous) for (let i = 1; i < l.length; i++) { const [x, y] = l[i], [a, b] = l[i - 1]; if (Math.abs(x - riviere(y)) < 27) { const an = Math.atan2(y - b, x - a); o.a(x, y, 1, an, p => p.f('M-5 -16H4V16H-5Z', 'bois', 2.5, 0)); } }
   for (const e of tous) if (e.pris) o.t(fil(e.t), 9, C.rougeO).t(fil(e.t), 5.500, C.rouge); else { g.setLineDash([11, 13]); g.lineCap = 'butt'; g.lineWidth = 4.500; g.strokeStyle = e.passe ? '#8a6a4a66' : '#8a5328'; g.stroke(new Path2D(fil(e.l))); g.setLineDash([]); }
   o.a(DEPART[0], DEPART[1], 1, 0, p => p.f(I.cer(0, 0, 34), '#ecd3a0', 3.5, 0).t(I.cer(0, 0, 26), 2, '#b8372f').f(I.astre(0, 0, 22, .45, 5), 'rouge', 2.5, 0)); // le point de départ
@@ -74,12 +92,13 @@ function dessine(cv, cols, pas, deco, titre, police, sens = 'ltr') {
   const v = g.createRadialGradient(L / 2, H / 2, H * .62, L / 2, H / 2, L * .58); v.addColorStop(0, '#7a481800'); v.addColorStop(1, '#6a3a12a0'); g.fillStyle = v; g.fillRect(0, 0, L, H); for (const [x, y, w, h] of [[0, 0, L, 26], [0, H - 26, L, -26]]) { const e = g.createLinearGradient(0, y, 0, y + h); e.addColorStop(0, '#5a2e1090'); e.addColorStop(1, '#5a2e1000'); g.fillStyle = e; g.fillRect(x, Math.min(y, y + h), w, 26); }
   o.t(`M30 24H${L - 30}V${H - 24}H30Z`, 5, SEPIA).t(`M46 40H${L - 46}V${H - 40}H46Z`, 2, SEPIA); let fr = ''; for (let x = 60; x < L - 60; x += 20) fr += `M${x} 40l5 -9l5 9M${x} ${H - 40}l5 9l5 -9`; for (let y = 60; y < H - 60; y += 20) fr += `M46 ${y}l-9 5l9 5M${L - 46} ${y}l9 5l-9 5`; o.t(fr, 2, SEPIA);
   for (const x of [38, L - 38]) for (const y of [32, H - 32]) o.f(I.astre(x, y, 17, .5, 4), 'or', 3, 0);
+  if (cols.length > 10) for (const e of tous) if (e.l[e.l.length - 1][0] > L - 60) voie(o, fil, e, SEPIA, C); // le dernier sentier passe par-dessus le cadre
   // Rose des vents
   o.a(ROSE[0], ROSE[1], .92, .06, p => { p.t(I.cer(0, 0, 70), 3, SEPIA).t(I.cer(0, 0, 62), 1.6, SEPIA); for (let i = 0; i < 32; i++) { const a = i / 32 * 6.2832; p.t(`M${n(Math.sin(a) * 62)} ${n(Math.cos(a) * 62)}L${n(Math.sin(a) * 70)} ${n(Math.cos(a) * 70)}`, 1.6, SEPIA); } p.f(I.astre(0, 0, 54, .28, 4, .785), 'creme', 3, 0).f(I.astre(0, 0, 84, .2, 4), 'rouge', 4, 10).f(I.cer(0, 0, 11), 'or', 3.5, 0).f(I.astre(0, -96, 11, .4, 4), 'or', 2.5, 0); });
   // Le titre, sur un ruban
   const [x, y] = TITRE; g.font = `800 60px ${police}`; g.direction = sens; const w = Math.min(300, Math.max(150, g.measureText(titre).width / 2 + 26)); o.a(x, y, 1, 0, p => p.deux(p => p.f(`M${w - 34} -14L${w + 62} -20L${w + 38} 12L${w + 62} 44L${w - 34} 46Z`, 'rougeO', 4, 0)).f(`M${-w} -36C${-w / 2} -46 ${w / 2} -46 ${w} -36V32C${w / 2} 22 ${-w / 2} 22 ${-w} 32Z`, 'rouge', 5, 9).t(`M${-w + 12} -26C${-w / 2} -35 ${w / 2} -35 ${w - 12} -26M${-w + 12} 21C${-w / 2} 12 ${w / 2} 12 ${w - 12} 21`, 2.2, '#f0bc42'));
   g.textAlign = 'center'; g.textBaseline = 'alphabetic'; let t = 54; do g.font = `800 ${--t}px ${police}`; while (g.measureText(titre).width > w * 2 - 44); const m = g.measureText(titre), b = y - 7 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2; g.lineWidth = 7; g.lineJoin = 'round'; g.strokeStyle = '#4a130d'; g.strokeText(titre, x, b); g.fillStyle = '#ffeec2'; g.fillText(titre, x, b);
 }
-return { L, H, OR, DEPART, ROND, PORTE, genere, place, sentier, trajet, decor, dessine, des, bat };
+return { L, H, SUITE, REPLI, secret, dessineSuite, OR, DEPART, ROND, PORTE, genere, place, sentier, trajet, decor, dessine, des, bat };
 })();
 if (typeof module !== 'undefined') module.exports = Chemin;

@@ -1,6 +1,6 @@
 // Bruitages : jouer(nom). Sons enregistrés (`pris`, tirés de bruits.bin, fait par outils/bruits.py) et sons fabriqués, souvent mêlés. Magie de taverne : grave, souffle, braise ; ni cloche ni sifflement aigu, l'utilisateur entendait un oiseau. Chaque son a un délai minimal pour ne pas saturer.
 const Sons = (() => {
-  let ac, sortie, echo, voie, muet = false, bruit, maitre, forceB = 1, forceM = 1; const dernier = {};
+  let ac, sortie, echo, voie, muet = false, allure = 1, bruit, maitre, forceB = 1, forceM = 1; const dernier = {};
   const lance = autre => {
     if (ac) { if (ac.state !== 'running') ac.resume(); tourne(); return; }
     ac = autre || new (window.AudioContext || window.webkitAudioContext)(); sortie = ac.createDynamicsCompressor(); const g = ac.createGain(); g.gain.value = .5 * forceB; maitre = g; sortie.connect(g).connect(ac.destination);
@@ -18,7 +18,7 @@ const Sons = (() => {
   let index = null, corps = null; const prets = {}, PAS = [7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767];
   const charge = fetch('bruits.bin?v=7').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => { const n = new DataView(b).getUint32(0, true); index = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))); corps = new Uint8Array(b, 4 + n); }).catch(() => {}); // sans ce fichier, il reste les sons fabriqués
   const decode = nom => { const [a, n] = index[nom], t = ac.createBuffer(1, n, 32000), d = t.getChannelData(0); let p = 0, i = 0; for (let k = 0; k < n; k++) { const o = corps[(a + k) >> 1], q = k & 1 ? o >> 4 : o & 15, s = PAS[i]; let e = s >> 3; if (q & 4) e += s; if (q & 2) e += s >> 1; if (q & 1) e += s >> 2; p = Math.max(-32768, Math.min(32767, q & 8 ? p - e : p + e)); i = Math.max(0, Math.min(88, i + [-1, -1, -1, -1, 2, 4, 6, 8][q & 7])); d[k] = p / 32768; } return t; };
-  const pris = (nom, v = 1, vit = 1, q = 0) => { if (!index || !index[nom]) return; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = prets[nom] || (prets[nom] = decode(nom)); s.playbackRate.value = vit * (.95 + Math.random() * .1); g.gain.value = v * .62; s.connect(g).connect(voie); s.start(ac.currentTime + q); if (voie.duree) s.stop(voie.t + voie.duree + .15); voie.fin = Math.max(voie.fin, ac.currentTime + q + s.buffer.duration / vit); };
+  const pris = (nom, v = 1, vit = 1, q = 0) => { if (!index || !index[nom]) return; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = prets[nom] || (prets[nom] = decode(nom)); vit *= .5 + .5 * allure; s.playbackRate.value = vit * (.95 + Math.random() * .1); g.gain.value = v * .62; s.connect(g).connect(voie); s.start(ac.currentTime + q); if (voie.duree) s.stop(voie.t + voie.duree + .15); voie.fin = Math.max(voie.fin, ac.currentTime + q + s.buffer.duration / vit); };
   let tourP = 0; const un = (nom, n) => nom + (1 + Math.floor(Math.random() * n)); // une prise au hasard : deux pions posés ne font jamais tout à fait le même bruit
   const S = {
     // Un son par effet de magie.js ; game.js les déclenche tout seul
@@ -87,6 +87,7 @@ const Sons = (() => {
     pouf: [.06, () => { pris('fumee', .8); }],
     crepite: [.12, () => pris('brindille', .55, 1.7)],
     foudre: [.15, () => { pris('eclair', .9); pris('sourd', .5, .9); }],
+    suspens: [.5, loin(() => { pris('sourd', 1, .55); pris('souffle', .5, .5); pris('peau', .5, .5, .55); })], // le temps se retient avant le mat
     boum: [.1, () => { pris('canon', .8, .85); pris('feu', .8); pris('sourd', .8, .75); }],
     seisme: [.1, () => pris('terre', 1)],
     mur: [.05, () => { pris('pierre', .9); pris('coup2', .6, .8); }],
@@ -97,7 +98,7 @@ const Sons = (() => {
     perdu: [.5, loin(() => { pris('peau', 1, .8); pris('cor', .7, .7, .1); pris('cor', .7, .56, 1.3); pris('peau', 1, .7, 1.3); })],
   };
   // Mélange : 2 = effet principal, 0 = accompagnement, 1 = le reste. Un effet principal fait baisser ce qui l'est moins ; un accompagnement se tait sous un effet principal ou juste après un autre son ; quatre sons à la fois au plus
-  const RANG = {}; 'sceau rayon tourbillon pics bulles dome canon tambour balai bourrasque miroir croa sous ronces meche rouleau poing bravo rireS rireB rireP rireF prise bloque ennemi pus glace foudre boum seisme mur echec enseigne gagne trouve perdu'.split(' ').forEach(n => { RANG[n] = 2; }); 'pouf crepite etincelles impact runes comete lancer envol'.split(' ').forEach(n => { RANG[n] = 0; });
+  const RANG = {}; 'sceau rayon tourbillon pics bulles dome canon suspens tambour balai bourrasque miroir croa sous ronces meche rouleau poing bravo rireS rireB rireP rireF prise bloque ennemi pus glace foudre boum seisme mur echec enseigne gagne trouve perdu'.split(' ').forEach(n => { RANG[n] = 2; }); 'pouf crepite etincelles impact runes comete lancer envol'.split(' ').forEach(n => { RANG[n] = 0; });
   let voix = []; const baisse = (v, k, t) => { if (v.vol <= k) return; v.vol = k; v.gain.cancelScheduledValues(t); v.gain.setTargetAtTime(k, t, .05); };
   const joue = (n, s, t, duree) => {
     const r = RANG[n] ?? 1; voix = voix.filter(v => v.fin > t && v.vol > .1); const autres = voix.filter(v => v.nom !== n);
@@ -131,9 +132,9 @@ const Sons = (() => {
   const BATAILLE = 'assaut', tension = () => { if (!lecteur || !veut || liste !== 'duel' || performance.now() < des) return; des = performance.now() + (95 + 240) * 1e3; reste.unshift(BATAILLE); fondu(.8); };
   const calme = () => { if (!lecteur) return; const l = reste.length; reste = reste.filter(n => n !== BATAILLE); if (reste.length < l || lecteur.nom === BATAILLE && !repos) fondu(2); };
   document.addEventListener('visibilitychange', () => { if (!lecteur) return; if (document.hidden) lecteur.pause(); else tourne(); });
-  return { lance, charge, verse, ambiance, tension, calme, get lecteur() { return lecteur; }, get musique() { return veut; }, set musique(v) { veut = v; if (v) tourne(); else if (lecteur) lecteur.pause(); }, get ac() { return ac; }, noms: Object.keys(S),
+  return { lance, charge, verse, ambiance, tension, calme, get lecteur() { return lecteur; }, set allure(v) { allure = v; }, get musique() { return veut; }, set musique(v) { veut = v; if (v) tourne(); else if (lecteur) lecteur.pause(); }, get ac() { return ac; }, noms: Object.keys(S),
     regle(m, b) { forceM = m; if (lecteur && !repos) monte(.08); forceB = b; if (maitre) maitre.gain.setTargetAtTime(.5 * b, ac.currentTime, .03); }, // volumes choisis par le joueur, 1 = le mélange d'origine
-    jouer(n, duree) { const s = S[n]; if (!s) return console.error('son inconnu : ' + n); if (!ac || muet) return; const t = ac.currentTime; if (t - (dernier[n] || -9) < s[0]) return; dernier[n] = t; joue(n, s, t, duree); },
+    jouer(n, duree) { const s = S[n]; if (!s) return console.error('son inconnu : ' + n); if (!ac || muet) return; const t = ac.currentTime; if (t - (dernier[n] || -9) < s[0]) return; dernier[n] = t; joue(n, s, t, duree && duree / allure); },
     sans(f) { const m = muet; muet = true; f(); muet = m; }, // des effets sans leurs bruits
     get muet() { return muet; }, set muet(v) { muet = v; } };
 })();

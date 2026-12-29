@@ -55,6 +55,12 @@ const BORDS = {
       const t = Math.max(1, Math.round(L / 2.1)); for (let i = 0; i < t; i++) { const x = -L / 2 + (i + .5) * L / t; h.c('or', x, .02, m, .17, .15, .045, 8).c('#7d1512', x, .06, m, .1, .08, .03, 4); } });
     coins(g, m, k => { k.t('#55301f', 0, -.95, 0, 1, .88, 1, .8, .8, [0, PI / 4, 0]).c(W[1], 0, -.08, 0, .46, .42, .13, 11).c(W[0], 0, .05, 0, .34, .32, .05, 11).c('or', 0, .1, 0, .2, .17, .04, 5); for (let i = 0; i < 7; i++) { const a = i / 7 * PI * 2; k.s(W[2], Math.sin(a) * .4, -.03, Math.cos(a) * .4, .11 + h2(i, 2) * .06, 1, .6, 1); } });
   },
+  reflet(g, m) {
+    g.b('#1f1a33', 0, -.95, 0, 2 * m - .46, .6, 2 * m - .46);
+    cotes(g, m, (h, m, s, L) => { h.t('#2c2547', 0, -.95, m, L + .9, .34, .6, L + .85, .5).b('#8f9bd0', 0, -.62, m, L + .3, .1, .52); const n = Math.round(L / .8); // des plaques de miroir serties d'argent, fêlées par endroits
+      for (let i = 0; i < n; i++) { const w = L / n, x = -L / 2 + (i + .5) * w, q = h2(i, s + 9); h.t('#aab4d2', x, -.56, m, w * .96, .5, .56, w * .9, .44).t(['#e6ebf9', '#cfd8f0', '#dfe4f6'][(i + s) % 3], x, -.07, m, w * .8, .05, .4, w * .72, .32); if (q > .45) h.b('#7a4fc0', x + (q - .7) * w, -.015, m, w * .5, .012, .025, [0, q * 3, 0]); } });
+    coins(g, m, k => { k.t('#2c2547', 0, -.95, 0, .98, .92, .98, .78, .78, [0, PI / 4, 0]).c('#aab4d2', 0, -.03, 0, .38, .35, .08, 12).c('#eef2fb', 0, .05, 0, .29, .27, .03, 12); for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2; k.dans(Math.sin(a) * .33, .03, Math.cos(a) * .33, 1, a, q => q.t(i % 2 ? '#a98be0' : '#dfe6f7', 0, 0, 0, .11, .24 + (i % 2) * .1, .08, .02, .02, [.25, 0, 0])); } });
+  },
   eclipse(g, m) {
     g.b('#15111f', 0, -.95, 0, 2 * m - .46, .6, 2 * m - .46);
     cotes(g, m, (h, m, s, L) => { h.t('#1d182b', 0, -.95, m, L + .9, .3, .6, L + .85, .5); const n = Math.round(L / .62); // éclats d'obsidienne, braise dans les fentes, phases de la lune

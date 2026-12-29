@@ -1,5 +1,6 @@
 // Les trésors : des tenues et des jeux de pièces gagnés en remplissant une condition. Seulement des apparences, jamais une carte ni un avantage.
 // Une tenue : `p` = le personnage (numéro dans M.GENS), `mue` = couleur du modèle → nouvelle couleur, `coiffe` = l'accessoire, posé dans le repère de la tête, `bas` = descendu d'autant au menu et sur le portrait, vus de face (en partie, vu d'en haut, il cacherait les yeux).
+// `sorte` : ni tenue ni jeu ; dos (de cartes), geste (une émote de plus) ou table (le corbeau, `Parures.CORBEAU`). Mis dès qu'ils sont gagnés, chacun s'enlève seul (`mis`).
 // Un jeu : `camps` = couleurs des blancs et des noirs (comme CAMPS dans modeles.js), `cases` = [foncées, claires], jamais vertes (réservé à l'infection).
 // `si(f)` : réussi d'un coup ? f = le duel qui vient d'être gagné (voir `gagneT` dans game.js). `pas(s)` : à force de jouer, [où on en est, combien il en faut]
 const Tresors = (() => {
@@ -33,18 +34,24 @@ const LISTE = [
   { id: 'lagon', nom: 'Le Lagon', but: 'Gagne 10 parties en ligne.', pas: s => [s.ligne, 10], camps: [{ a: '#fff1e4', b: '#f0cdb6', d: '#e0604a', e: '#f0bc42' }, { a: '#17464b', b: '#0f3237', d: '#f08a6a', e: '#f0bc42' }], cases: [['#3f8c95', '#38838c', '#48969e'], ['#f3dfc4', '#ecd6b8', '#f8e8d1']] },
   { id: 'couronne', nom: 'La Couronne', but: 'Bats les quatre rois avec trois personnages différents.', pas: s => [s.heros.length, 3], camps: [{ a: '#fbf8f2', b: '#dcd5ca', d: '#c9952a', e: '#f6cf5a' }, { a: '#4c2b69', b: '#351b4d', d: '#e0a92e', e: '#f6cf5a' }], cases: [['#72558f', '#6a4e87', '#7b5e98'], ['#efe6da', '#e8ddcf', '#f5ede3']] },
   { id: 'os', nom: 'L’Ossuaire', but: 'Prends 250 pièces adverses, tous duels confondus.', pas: s => [s.prises, 250], taille: 'OS', camps: [{ a: '#f3e7cb', b: '#b39a72', d: '#8c2f2a', e: '#c99a3e', o: '#1d1014' }, { a: '#57494f', b: '#2b2329', d: '#c4521f', e: '#d9962e', o: '#ff9a3a' }], cases: [['#7d5f55', '#75584e', '#86675c'], ['#d9caa8', '#d1c09c', '#e1d4b6']] },
+  { id: 'dos', sorte: 'dos', nom: 'Le Dos maudit', but: 'Bats les quatre rois sous une malédiction.', si: f => f.roi === 3 && f.mal >= 1 },
+  { id: 'pile', sorte: 'geste', nom: 'Pile ou face', but: 'Bats les quatre rois sous deux malédictions.', si: f => f.roi === 3 && f.mal >= 2 },
+  { id: 'cire', nom: 'Le Sceau rouge', but: 'Bats les quatre rois sous trois malédictions.', si: f => f.roi === 3 && f.mal >= 3, camps: [{ a: '#f6e7cc', b: '#d9bd92', d: '#b5261f', e: '#e2a63a' }, { a: '#5c1a1c', b: '#3f1013', d: '#e2a63a', e: '#f0c25a' }], cases: [['#94443a', '#8b3e35', '#9d4b41'], ['#eed8b6', '#e7cea8', '#f4e2c4']] },
+  { id: 'corbeau', sorte: 'table', nom: 'Le Corbeau', but: 'Bats les quatre rois sous quatre malédictions.', si: f => f.roi === 3 && f.mal >= 4 },
+  { id: 'eclipse', nom: 'L’Éclipse', but: 'Bats les quatre rois sous les cinq malédictions.', si: f => f.roi === 3 && f.mal >= 5, camps: [{ a: '#fdf3d4', b: '#e6cd8c', d: '#e58a2a', e: '#ffcf4a' }, { a: '#2b2440', b: '#1a1529', d: '#ff7a3a', e: '#ffcf4a' }], cases: [['#4d4468', '#463e60', '#554b71'], ['#d6cbe0', '#cdc1d9', '#dfd6e7']] },
 ];
 let S = {}; try { S = JSON.parse(localStorage.getItem(CLE)) || {}; } catch {}
-S = { eus: {}, porte: {}, jeu: '', duels: 0, ligne: 0, prises: 0, serie: 0, heros: [], ...S }; const sauve = () => { try { localStorage.setItem(CLE, JSON.stringify(S)); } catch {} };
+S = { eus: {}, porte: {}, mis: {}, jeu: '', duels: 0, ligne: 0, prises: 0, serie: 0, heros: [], ...S }; const sauve = () => { try { localStorage.setItem(CLE, JSON.stringify(S)); } catch {} };
 const tous = typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /[?&]tresors\b/.test(location.search); // ?tresors : tout ouvert, sur cet ordinateur seulement, pour regarder
 const a = t => tous || !!S.eus[t.id], DE = LISTE.reduce((o, t) => { if (t.p != null) o[t.p] = t; return o; }, {});
 return { LISTE, DE, a, nb: () => LISTE.filter(a).length,
-  porte: p => !!(DE[p] && S.porte[p] && a(DE[p])), vedette: () => { const p = S.vedette; return p >= 0 && DE[p] && S.porte[p] && a(DE[p]) ? p : -1; }, // la dernière tenue mise : son personnage tient la table du menu
+  porte: p => !!(DE[p] && S.porte[p] && a(DE[p])), vaincus: () => S.heros.length > 0, vedette: () => { const p = S.vedette; return p >= 0 && DE[p] && S.porte[p] && a(DE[p]) ? p : -1; }, // la dernière tenue mise : son personnage tient la table du menu
   jeu: () => LISTE.find(t => t.id === S.jeu && a(t)) || null,
-  met(t) { if (!a(t)) return; if (t.p != null) { S.porte[t.p] = S.porte[t.p] ? 0 : 1; S.vedette = S.porte[t.p] ? t.p : -1; } else S.jeu = S.jeu === t.id ? '' : t.id; sauve(); },
+  mis: id => !!S.mis[id] && a(LISTE.find(t => t.id === id)),
+  met(t) { if (!a(t)) return; if (t.sorte) S.mis[t.id] = S.mis[t.id] ? 0 : 1; else if (t.p != null) { S.porte[t.p] = S.porte[t.p] ? 0 : 1; S.vedette = S.porte[t.p] ? t.p : -1; } else S.jeu = S.jeu === t.id ? '' : t.id; sauve(); },
   pas: t => t.pas && !a(t) ? t.pas(S).map((n, i, l) => i ? n : Math.min(n, l[1])) : null,
   gagne(f) { // f.defi : la série de défis ; sinon un duel, perdu ou gagné
     if (f.defi) S.serie = f.defi; else { S.prises += f.prises || 0; if (!f.perdu) { S.duels++; if (f.ligne) S.ligne++; if (f.roi === 3 && !S.heros.includes(f.perso)) S.heros.push(f.perso); } }
-    const l = LISTE.filter(t => !S.eus[t.id] && (t.pas ? t.pas(S)[0] >= t.pas(S)[1] : !f.defi && !f.perdu && t.si(f))); for (const t of l) S.eus[t.id] = 1; sauve(); return l; } }; // les trésors tout juste gagnés
+    const l = LISTE.filter(t => !S.eus[t.id] && (t.pas ? t.pas(S)[0] >= t.pas(S)[1] : !f.defi && !f.perdu && t.si(f))); for (const t of l) { S.eus[t.id] = 1; if (t.sorte) S.mis[t.id] = 1; } sauve(); return l; } }; // les trésors tout juste gagnés
 })();
 if (typeof module !== 'undefined') module.exports = Tresors;

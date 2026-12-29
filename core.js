@@ -245,6 +245,8 @@ function pioche(E, c, n) {
   if (E.defi) return; // un défi se joue avec ses trois cartes, sans pioche
   const J = E.j[c]; for (; n > 0 && J.main.length < MAIN_MAX; n--) { if (!J.pioche.length) { J.pioche = melange(E, J.defausse); J.defausse = []; } if (!J.pioche.length) return; J.main.push(J.pioche.pop()); dit(E, 'pioche', { c }); }
 }
+// Les malédictions de l'histoire (`E.mal`, de 1 à 5) : une de plus après chaque victoire sur les quatre rois, et elles s'additionnent. La deuxième est `hante`. `VOLEES` : les reliques les plus fortes (avec les autres, le niveau 4 ne changeait rien)
+const MALEDICTIONS = ['Les rois commencent avec 3 énergies de plus.', 'La première pièce qu’un roi perd, hors pion, revient d’entre les morts.', 'Tu commences chaque duel avec une carte de moins.', 'Chaque roi porte une relique de plus.', 'Les rois gagnent 1 énergie de plus tous les 3 tours.'], VOLEES = ['enclume', 'cachet', 'cierge', 'manche'];
 // Pouvoirs des trois héros de l'histoire (`E.j[0].perso`, de `HEROS` à `HEROS` + 2 ; absent à deux, où ils se jouent sans pouvoir). `don` : pouvoir unique déjà servi dans ce duel
 const HEROS = 4, POUVOIRS = ['Sa première carte payante de chaque duel coûte 1 énergie de moins.', 'Quand il prend un fou, une tour ou la dame, un pion adverse déserte.', 'Une fois par duel, elle jette sa main et repioche autant de cartes, plus une.'];
 // Le Déserteur : chaque fou, tour ou dame qu'il prend fait fuir un pion adverse (`E.fuite` : combien, compté par `tue`), jamais un pion dont le départ découvre un roi ou défait un mat
@@ -269,19 +271,20 @@ function jouerCarte(E, iMain, cibles = []) {
 }
 
 // --- Déroulement
-function nouveau({ roi = 0, deck = DEPART, reliques = [], graine = 1, noir = false, duo = null, niv = null, garde = 0, mieux = [], bonus = 0, perso } = {}) { // garde : 1 à 3, un duel court ; mieux : cartes à 1 énergie de moins ; bonus : énergie de départ en plus pour l'adversaire ; // duo : paquet du camp 1, tenu par un humain ; // noir : le joueur a les noirs, l'adversaire commence, roi et dame échangent leurs places
-  const R = garde ? GARDES[garde - 1] : ROIS[roi], E = { b: Array(64).fill(null), sol: Array(64).fill(null), noir, tour: noir ? 1 : 0, n: noir ? 0 : 1, coups: 1, second: false, ep: null, rou: 0, fin: null, ids: 0, roi, ...(garde ? { garde } : {}), duo: !!duo, ...(niv ? { niv } : {}), graine, evts: [], j: [] };
+function nouveau({ roi = 0, deck = DEPART, reliques = [], graine = 1, noir = false, duo = null, niv = null, garde = 0, mieux = [], bonus = 0, perso, mal = 0 } = {}) { // garde : 1 à 3, un duel court ; mieux : cartes à 1 énergie de moins ; bonus : énergie de départ en plus pour l'adversaire ; // duo : paquet du camp 1, tenu par un humain ; // noir : le joueur a les noirs, l'adversaire commence, roi et dame échangent leurs places
+  const R = garde ? GARDES[garde - 1] : ROIS[roi], E = { b: Array(64).fill(null), sol: Array(64).fill(null), noir, tour: noir ? 1 : 0, n: noir ? 0 : 1, coups: 1, second: false, ep: null, rou: 0, fin: null, ids: 0, roi, ...(garde ? { garde } : {}), ...(mal ? { mal } : {}), duo: !!duo, ...(niv ? { niv } : {}), graine, evts: [], j: [] };
   (noir ? 'TCFRDFCT' : 'TCFDRFCT').split('').forEach((t, x) => { for (const c of [0, 1]) { E.b[c * 56 + x] = { id: ++E.ids, t, c }; E.b[(c ? 48 : 8) + x] = { id: ++E.ids, t: 'P', c }; } });
   if (garde) for (let x = 0; x < 8; x++) for (const c of [0, 1]) { const q = noir ? 7 - x : x; if (R.rang[q] === '.') E.b[c * 56 + x] = null; else E.b[c * 56 + x].t = R.rang[q]; if (R.pions[q] === '.') E.b[(c ? 48 : 8) + x] = null; }
   [[deck, reliques], duo ? [duo, []] : [[...R.deck, ...melange(E, (R.plus || []).slice()).slice(0, 2)], R.reliques || []]].forEach(([d, r], c) => E.j.push({ energie: c === E.tour ? 0 : 1, pioche: melange(E, d.slice()), main: [], defausse: [], morts: [], jouees: 0, reliques: r.slice() }));
-  for (const c of [0, 1]) { pioche(E, c, a(E, c, 'manche') ? 5 : 3); if (a(E, c, 'cierge')) E.j[c].energie += 2; if (a(E, c, 'enclume')) for (const i of mienne(E, c, p => p.t === 'T')) change(E, i, { bou: 99 }); }
-  if (mieux.length) E.j[0].mieux = mieux.slice(); E.j[1].energie += bonus; if (perso != null) E.j[0].perso = perso; debut(E); E.evts.length = 0; return E;
+  if (mal >= 4 && !garde) E.j[1].reliques.push(pris(E, VOLEES.filter(r => !E.j[1].reliques.includes(r))));
+  for (const c of [0, 1]) { pioche(E, c, (a(E, c, 'manche') ? 5 : 3) - (!c && mal >= 3 ? 1 : 0)); if (a(E, c, 'cierge')) E.j[c].energie += 2; if (a(E, c, 'enclume')) for (const i of mienne(E, c, p => p.t === 'T')) change(E, i, { bou: 99 }); }
+  if (mieux.length) E.j[0].mieux = mieux.slice(); E.j[1].energie += bonus + (mal >= 1 && !garde ? 3 : 0); if (perso != null) E.j[0].perso = perso; debut(E); E.evts.length = 0; return E;
 }
-function debut(E) { E.coups = 1; E.second = false; E.rou = 0; if (!(E.tour && !E.duo && chef(E).pauvre && E.n % 2)) gagne(E, E.tour, 1); if (a(E, E.tour, 'de') && E.j[E.tour].main.length < 2) { dit(E, 'relique', { c: E.tour, r: 'de' }); pioche(E, E.tour, 1); } pioche(E, E.tour, 1); dit(E, 'tour', { c: E.tour, n: E.n }); }
+function debut(E) { E.coups = 1; E.second = false; E.rou = 0; const gain = (E.tour && !E.duo && chef(E).pauvre && E.n % 2 ? 0 : 1) + (E.mal >= 5 && E.tour && !E.garde && E.n % 3 === 0 ? 1 : 0); if (gain) gagne(E, E.tour, gain); if (a(E, E.tour, 'de') && E.j[E.tour].main.length < 2) { dit(E, 'relique', { c: E.tour, r: 'de' }); pioche(E, E.tour, 1); } pioche(E, E.tour, 1); dit(E, 'tour', { c: E.tour, n: E.n }); }
 function finTour(E) {
   if (E.fin != null) return; const c = E.tour; if (a(E, c, 'clochette') && echec(E, 1 - c)) gagne(E, c, 1, 'clochette');
   for (let i = 0; i < 64; i++) { const p = E.b[i]; if (!p || p.c !== c) continue; if (p.gel) majP(E, i, { gel: p.gel - 1 }); if (p.bou && p.bou < 99) majP(E, i, { bou: p.bou - 1 }); if (p.ref) { if (p.ref <= 1) tue(E, i, 'reflet'); else change(E, i, { ref: p.ref - 1 }); } }
-  E.rou = 0; E.tour = 1 - c; if (!E.tour) { manche(E); if (E.garde && !E.leger && E.fin == null && E.n > DUREE) { const f = E.b.reduce((t, p) => t + (p && p.t !== 'R' ? VAL[p.t] * (p.c ? -1 : 1) : 0), 0); E.temps = 1; E.fin = f >= 0 ? 0 : 1; return; } } debut(E);
+  E.rou = 0; E.tour = 1 - c; if (!E.tour) { manche(E); if (E.garde && !E.leger && E.fin == null && E.n > DUREE) { const f = E.b.reduce((t, p) => t + (p && p.t !== 'R' ? VAL[p.t] * (p.c ? -1 : 1) : 0), 0); E.temps = 1; E.fin = f >= 0 ? 0 : 1; return; } } else if (E.mal >= 2 && !E.garde) hante(E); debut(E);
 }
 // Où le roi envoie sa magie, au début du tour du joueur : jamais au hasard. Givré gèle la pièce dont l'absence coûte le plus, sans jamais fabriquer un mat ; Malade pourrit la case du centre sous la plus belle pièce
 function viseGel(E) {
@@ -289,6 +292,11 @@ function viseGel(E) {
 }
 const viseRot = E => { const l = cases(i => (i >> 3) > 1 && (i >> 3) < 5 && !E.sol[i]), n = i => { const p = E.b[i]; return p && p.t !== 'R' ? VAL[p.t] * (p.c ? -1 : 1) : 0; }, notes = l.map(i => n(i) + .3 * voisines(i, DROIT).reduce((t, j) => t + n(j), 0)), m = Math.max(...notes); return l.filter((_, k) => notes[k] === m); };
 const PERIODE = { malade: 4, givre: 3, fou: 3 };
+function hante(E) { // deuxième malédiction, au début du tour du roi : sa première pièce perdue revient près de lui, une fois par duel. Jamais pour parer un échec ni pour en donner un : elle attend alors le tour suivant
+  if (E.hante || E.leger || echec(E, 1)) return; const M = E.j[1].morts, k = M.findIndex(t => t !== 'P'); if (k < 0) return; const t = M[k];
+  const l = cases(i => i > 39 && vide(E, i) && !E.sol[i]).filter(i => { E.b[i] = { id: 0, t, c: 1, m: 1 }; const non = echec(E, 0); E.b[i] = null; return !non; }), y = Math.max(...l.map(i => i >> 3)); if (!l.length) return; // le plus près possible du bord
+  E.hante = 1; M.splice(k, 1); dit(E, 'hante', {}); nait(E, pris(E, l.filter(i => i >> 3 === y)), t, 1);
+}
 function manche(E) { // après le coup de l'adversaire : le plateau vit
   E.n++; const neufs = [], bombes = [];
   for (let i = 0; i < 64; i++) {
@@ -392,7 +400,7 @@ function reflechit(E, niv) { // rend { carte, cibles } ou { coup } ou {} s'il n'
   return best ? { coup: { a: best.a, d: best.d, k: best.k } } : {};
 }
 
-return { copie, joueT, trace, avecCartes, estMat, coupMat, matEnUn, repliques, HEROS, POUVOIRS, peutJeter, jette, VAL, NOMS, CARTES, RELIQUES, DEPART, ROIS, GARDES, DUREE, chef, ENERGIE_MAX, MAIN_MAX, nouveau, coups, coupsDe, jouerCoup, jouerCarte, jouable, prix, finTour, ia, menaces, echec, legaux, legauxDe, issue, mat, evalue };
+return { copie, joueT, trace, avecCartes, estMat, coupMat, matEnUn, repliques, HEROS, POUVOIRS, MALEDICTIONS, peutJeter, jette, VAL, NOMS, CARTES, RELIQUES, DEPART, ROIS, GARDES, DUREE, chef, ENERGIE_MAX, MAIN_MAX, nouveau, coups, coupsDe, jouerCoup, jouerCarte, jouable, prix, finTour, ia, menaces, echec, legaux, legauxDe, issue, mat, evalue };
 })();
 if (typeof module !== 'undefined') module.exports = Core;
 else if (typeof document === 'undefined' && typeof self !== 'undefined') self.onmessage = e => self.postMessage(Core.ia(e.data));

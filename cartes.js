@@ -56,6 +56,13 @@ function dos() { // dos commun : œil dans un soleil
   const t = toile(), g = t.getContext('2d'), o = I.outil(g); g.drawImage(vieux(), 0, 0); o.f(coins(22, 22, L - 44, H - 44, 14), '#7e2219', 6, 0).t(coins(38, 38, L - 76, H - 76, 12), 4, '#eab23c'); g.save(); g.translate(256, 372);
   for (let i = 0; i < 40; i++) { const x = (i % 5 - 2) * 88, y = (Math.floor(i / 5) - 3.5) * 82; if (Math.hypot(x, y) > 150) o.f(I.astre(x, y, 13, .35, 4), '#eab23c', 0, 0); } o.f(I.astre(0, 0, 160, .62, 16), '#eab23c', 5, 12).f(I.cer(0, 0, 88), '#7e2219', 5, 0).f('M-74 0C-40 -48 40 -48 74 0C40 48 -40 48 -74 0Z', '#f6e6bd', 5, 8).f(I.cer(0, 0, 27), '#2f6791', 5, 6).f(I.cer(0, 0, 11), ENCRE, 0, 0); g.restore(); return t;
 }
+function dosMaudit() { // le dos gagné sous la première malédiction : un crâne couronné devant une lune de sang
+  const t = toile(), g = t.getContext('2d'), o = I.outil(g), R = '#b8372f', N = '#1d1630', O = '#eab23c'; g.drawImage(vieux(), 0, 0); o.f(coins(22, 22, L - 44, H - 44, 14), N, 6, 0).t(coins(38, 38, L - 76, H - 76, 12), 4, R).t(coins(50, 50, L - 100, H - 100, 8), 2.5, O); g.save(); g.translate(256, 372);
+  for (let i = 0; i < 40; i++) { const x = (i % 5 - 2) * 84, y = (Math.floor(i / 5) - 3.5) * 80; if (Math.hypot(x, y) > 185) o.f(I.astre(x, y, i % 2 ? 9 : 14, .3, 4), i % 2 ? '#8a5fb0' : R, 0, 0); }
+  o.f(I.astre(0, 0, 186, .78, 24), '#6d1a26', 5, 0).f(I.cer(0, 0, 138), R, 5, 14); for (const [x, y, r] of [[-86, -56, 17], [92, 30, 21], [70, -84, 11], [-92, 50, 12]]) o.f(I.cer(x, y, r), '#8e2620', 0, 0);
+  o.f('M-72 0C-80 -92 80 -92 72 0C72 26 52 38 46 48V88H-46V48C-52 38 -72 26 -72 0Z', '#f6e6bd', 6, 16).f(I.cer(-30, 4, 19, 23), N, 0, 0).f(I.cer(30, 4, 19, 23), N, 0, 0).f(I.cer(-28, 6, 6), '#ff8a3a', 0, 0).f(I.cer(32, 6, 6), '#ff8a3a', 0, 0).f('M0 26L11 46H-11Z', N, 0, 0).t('M-24 64V88M0 64V88M24 64V88', 5);
+  o.f('M-66 -58L-80 -128L-40 -100L0 -146L40 -100L80 -128L66 -58C30 -72 -30 -72 -66 -58Z', O, 6, 12); for (const [x, y] of [[-80, -130], [0, -148], [80, -130]]) o.f(I.cer(x, y, 9), R, 4, 0); g.restore(); return t;
+}
 // Dans la main, une carte = trois images : fond, cachet du prix, figure. Elles sont fabriquées pendant le chargement (`prepare`) : en fabriquer une en pleine partie fige le jeu un dixième de seconde
 const cache = {}, gardees = {}, textures = {}, peint = c => { const [k, s] = c.split('/'); if (s !== 'prix') return dessine(k, null, s === 'fond', s === 'fig'); const t = toile(), g = t.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle'; cachet(g, I.outil(g), +k); return t; }, url = c => cache[c] || (cache[c] = peint(c).toDataURL());
 // Des aides en arrière-plan (graveur.js) dessinent et compressent : le jeu continue de tourner pendant ce temps. Sans elles, la page s'en charge
@@ -65,12 +72,12 @@ let edition = 0; // change avec la langue : une image commandée avant est jeté
 const prepare = async c => { if (cache[c]) return; const e = edition, b = await grave(c); if (e !== edition) return prepare(c); if (!b || cache[c]) return; const u = cache[c] = URL.createObjectURL(b), m = gardees[c] = new Image(); m.src = u; try { await m.decode(); } catch {} };
 const tex = c => { const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 8; return t; };
 return { FAM, DE, MENU, fam, peint, L, H, aPreparer: () => [...[0, 1, 2, 3, 4, 5, 6].map(p => p + '/prix'), ...[...Object.keys(CARTES), ...Object.keys(RELIQUES)].flatMap(k => [k + '/fond', k + '/fig'])], prepare,
-  oublie() { edition++; for (const c in cache) if (!c.endsWith('/prix')) { URL.revokeObjectURL(cache[c]); delete cache[c]; delete gardees[c]; } for (const k in textures) if (k !== 'dos') { textures[k].dispose(); delete textures[k]; } }, // nouvelle langue
-  garde(l) { for (const k in textures) if (k !== 'dos' && !l.includes(k)) { textures[k].dispose(); delete textures[k]; } }, a: k => !!textures[k],
+  oublie() { edition++; for (const c in cache) if (!c.endsWith('/prix')) { URL.revokeObjectURL(cache[c]); delete cache[c]; delete gardees[c]; } for (const k in textures) if (!k.startsWith('dos')) { textures[k].dispose(); delete textures[k]; } }, // nouvelle langue
+  garde(l) { for (const k in textures) if (!k.startsWith('dos') && !l.includes(k)) { textures[k].dispose(); delete textures[k]; } }, a: k => !!textures[k],
   html(k, prix) { const p = prix ?? (CARTES[k] || {}).prix, im = (c, s) => `<img class="${c}" src="${url(s)}" alt="" draggable="false" decoding="sync">`; return `<span class="corps">${im('fond', k + '/fond')}${p == null ? '' : im('prix', p + '/prix')}${im('fig', k + '/fig')}<i class="reflet"></i></span>`; },
   picto(f) { const c = toile(96, 96); medaille(c.getContext('2d'), f, 48, 48, .98); return c.toDataURL(); },
-  planche: k => dessine(k, (CARTES[k] || {}).prix), icone(k) { const c = toile(160, 160), g = c.getContext('2d'); g.translate(80, 80); g.scale(.4, .4); I.D[k](I.outil(g)); return c.toDataURL(); },
-  texture(k) { return textures[k] || (textures[k] = tex(k === 'dos' ? dos() : dessine(k, (CARTES[k] || {}).prix))); },
+  dosUrl() { const c = toile(320, 320), g = c.getContext('2d'), d = dosMaudit(); for (const [x, a] of [[128, -.2], [188, .13]]) { g.save(); g.translate(x, 162); g.rotate(a); g.shadowColor = '#0008'; g.shadowBlur = 12; g.drawImage(d, -92, -134, 184, 268); g.restore(); } return c.toDataURL(); }, planche: k => dessine(k, (CARTES[k] || {}).prix), icone(k) { const c = toile(160, 160), g = c.getContext('2d'); g.translate(80, 80); g.scale(.4, .4); I.D[k](I.outil(g)); return c.toDataURL(); },
+  texture(k) { return textures[k] || (textures[k] = tex(k === 'dos' ? dos() : k === 'dosM' ? dosMaudit() : dessine(k, (CARTES[k] || {}).prix))); },
   incline(el) { // la carte penche vers la souris et accroche la lumière
     el.onpointermove = e => { const r = el.getBoundingClientRect(), x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)); el.style.setProperty('--ry', (x - .5) * 18 + 'deg'); el.style.setProperty('--rx', (.5 - y) * 13 + 'deg'); el.style.setProperty('--gx', x * 100 + '%'); el.style.setProperty('--gy', y * 100 + '%'); }; } };
 })();

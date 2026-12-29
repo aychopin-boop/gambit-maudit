@@ -10,6 +10,8 @@ const Sons = (() => {
   };
   const env = (v, d, t) => { const g = ac.createGain(); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0008, t + d); g.connect(voie); voie.fin = Math.max(voie.fin, t + d); return g; };
   const souffle = (f, v, d, q = 0, type = 'bandpass') => { const t = ac.currentTime + q, s = ac.createBufferSource(), b = ac.createBiquadFilter(); s.buffer = bruit; b.type = type; b.frequency.value = f; s.connect(b).connect(env(v, d, t)); s.start(t, Math.random() * .4, d); };
+  // Un disque de métal qui sonne : ses vraies vibrations (rapports d'une plaque ronde libre), doublées à quelques hertz près car aucune pièce n'est parfaitement ronde. `tour` : tours par seconde, le son bat quand elle tourne
+  const tinte = (f, v, d, q = 0, tour = 0) => { const t = ac.currentTime + q; for (const [r, a, k] of [[1, 1, 1], [1.73, .55, .7], [2.33, .5, .55], [3.02, .2, .3]]) for (const e of [-1, 1]) { const o = ac.createOscillator(), g = env(v * a * .6, d * k, t); o.frequency.value = f * r + e * 5 * r; if (tour) { const l = ac.createOscillator(), p = ac.createGain(), m = ac.createGain(); l.frequency.value = tour * 2; p.gain.value = .32; m.gain.value = .68; l.connect(p).connect(m.gain); l.start(t); l.stop(t + d); o.connect(m).connect(g); } else o.connect(g); o.start(t); o.stop(t + d * k + .02); } };
   // `loin` ajoute l'écho
   const loin = f => () => { voie.connect(echo); f(); }, H = (a, b) => a + Math.random() * (b - a);
   // Sons enregistrés : ADPCM 4 bits, décodé au premier usage. Hauteur légèrement différente à chaque fois
@@ -48,6 +50,9 @@ const Sons = (() => {
     ronces: [.12, () => pris('brindille', .9, .85)],
     meche: [.2, () => { pris('feu', .6, 1.1); pris('brindille', .8, 1.5, .08); }], // la bombe s'allume
     poing: [.12, () => { pris(un('coup', 3), 1.3); pris('toc', .25, 1.1, .1); pris('toc', .15, 1.3, .17); }],
+    // Une pièce d'or lancée du pouce : l'ongle, le tintement, et son battement pendant qu'elle tourne ; puis la paume l'étouffe
+    pile: [.3, loin(() => { const f = H(3650, 3850); souffle(5200, .1, .018, 0, 'highpass'); tinte(f, .19, 1.15, 0, 13); })],
+    rattrape: [.12, () => { pris('main', .45, .8); tinte(H(3300, 3500), .07, .09, .012); }],
     bravo: [.05, () => pris('main', .8)],
     rireS: [.3, loin(() => pris('rireS', 1))],
     rireB: [.3, () => pris('rireB', 1)],

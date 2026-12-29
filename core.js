@@ -71,10 +71,13 @@ const legaux = (E, c = E.tour) => reels(E, coups(E, c)).filter(m => permis(E, m)
 function toutesCibles(E, c, k) { const C = CARTES[k]; let l = [[]]; for (let n = 0; n < C.n; n++) l = l.flatMap(av => C.cibles(E, c, av).filter(x => !C.rangee || x % 8 === 0).map(x => [...av, x])); return l; }
 function essaie(E, c, k, cibles) { const F = leger(E); F.sol = E.sol.slice(); if (k === 'revenant') F.j = E.j.map(q => ({ ...q, morts: q.morts.slice() })); CARTES[k].effet(F, c, cibles); F.j = null; return F; }
 // '' : un coup reste, ou simple blocage sans échec. 'carte' : mat, sauf si une carte en main change tout. 'mat' : fini
-function issue(E) {
-  const c = E.tour, J = E.j[c]; if (E.fin != null || !echec(E, c) || unPermis(E, c)) return ''; const l = [...new Set(J.main)].filter(k => jouable(E, c, k));
-  if (peutJeter(E) || l.some(k => CARTES[k].donne) || ((!c || E.duo) && J.main.length > 1 && l.some(k => CARTES[k].nrg)) || l.some(k => !CARTES[k].hasard && toutesCibles(E, c, k).some(x => { const F = essaie(E, c, k, x); return !echec(F, c) || unPermis(F, c); }))) return 'carte';
-  const p = J.main.filter(k => jouable(E, c, k)).map(k => prix(E, c, k)).sort((a, b) => a - b); return (!c || E.duo) && p.length > 1 && p[0] + p[1] <= J.energie ? 'carte' : 'mat'; // deux cartes à la suite : au joueur de chercher
+// Pat : pas en échec, aucun coup de tout le tour, et ce n'est pas la glace qui le retient (gelé, on passe son tour : sinon geler un roi seul volerait la victoire). Ni après une carte : elle a servi de coup, sinon le perdant se mure et sauve la partie. Pas dans les défis, prouvés sans cette règle
+function bloque(E) { const c = E.tour; if (E.fin != null || E.defi || E.coups !== 1 || E.joue || E.second || E.rou || echec(E, c) || unPermis(E, c)) return false; const F = leger(E); F.b = E.b.map(p => p && p.c === c && p.gel ? { ...p, gel: 0 } : p); return !unPermis(F, c); }
+function pat(E) { E.fin = 2; dit(E, 'pat', { c: E.tour }); }
+function issue(E) { // 'mat', 'pat', 'carte' : en échec, mais une carte peut sauver
+  const c = E.tour, J = E.j[c], ech = E.fin == null && echec(E, c); if (E.fin != null || (ech ? unPermis(E, c) : !bloque(E))) return ''; const l = [...new Set(J.main)].filter(k => jouable(E, c, k));
+  if (peutJeter(E) || l.some(k => CARTES[k].donne) || ((!c || E.duo) && J.main.length > 1 && l.some(k => CARTES[k].nrg)) || l.some(k => !CARTES[k].hasard && toutesCibles(E, c, k).some(x => { const F = essaie(E, c, k, x); return ech && !echec(F, c) || unPermis(F, c); }))) return ech ? 'carte' : '';
+  const p = J.main.filter(k => jouable(E, c, k)).map(k => prix(E, c, k)).sort((a, b) => a - b); return (!c || E.duo) && p.length > 1 && p[0] + p[1] <= J.energie ? (ech ? 'carte' : '') : ech ? 'mat' : 'pat'; // deux cartes à la suite : au joueur de chercher
 }
 function mat(E) { E.par = menaces(E, E.tour).map(i => E.b[i].t); if (E.tour) souviens(E, 6); dit(E, 'mat', { c: E.tour }); tue(E, roiEn(E, E.tour), 'mat'); }
 
@@ -104,7 +107,7 @@ function deplace(E, m) {
   if (m.k === 'double') E.ep = (m.a + m.d) / 2;
   if (m.k === 'roque') { const s = m.d > m.a ? 1 : -1, t = (m.a & 56) + (s > 0 ? 7 : 0), r = E.b[t]; E.b[t] = null; E.b[m.d - s] = Object.assign({}, r, { m: 1 }); dit(E, 'bouge', { id: r.id, a: t, d: m.d - s }); }
   if (q && q.pie && p.t !== 'R') { dit(E, 'boum', { i: m.d }); tue(E, m.d, 'boum'); return; }
-  if (p.t === 'P' && (m.d >> 3) === (c ? 0 : 7)) { change(E, m.d, { t: 'D', cour: 0, cav: 0, bou: 0, epou: 0 }); dit(E, 'maj', { p: E.b[m.d], promo: 1 }); }
+  if (p.t === 'P' && (m.d >> 3) === (c ? 0 : 7)) { change(E, m.d, { t: ['T', 'F', 'C'].includes(m.p) ? m.p : 'D', cour: 0, cav: 0, bou: 0, epou: 0 }); dit(E, 'maj', { p: E.b[m.d], promo: 1 }); }
   if (p.t !== 'R' && E.sol[m.d] && E.sol[m.d].k === 'ronce') { if (E.leger) E.sol = E.sol.slice(); pose(E, m.d, null); majP(E, m.d, { gel: 2 }); } // 2 : ce tour-ci compte, il en reste un à perdre
 }
 const aligne = m => { const dx = Math.abs((m.a & 7) - (m.d & 7)), dy = Math.abs((m.a >> 3) - (m.d >> 3)); return !dx || !dy || dx === dy; };
@@ -228,7 +231,7 @@ const maxi = k => CARTES[k].seule ? 1 : 2; // exemplaires permis dans le paquet 
 // vise : sa magie choisit où tomber, et ses coups la préparent ; rage : envie d'approcher du roi d'en face ; don : énergie que lui rapporte sa magie
 const ROIS = [
   { nom: 'Le Roi Paysan', regle: 'Tous les 6 tours, un pion rejoint ses rangs, sans dépasser huit. Mais il ne gagne de l’énergie qu’un tour sur deux.', effet: 'pousse', tous: 6, pauvre: 1, prof: 1, flou: .9, bourde: .1, plus: [], deck: ['recrue', 'ronces', 'gourde', 'tambour', 'couronne', 'bouclier', 'mur', 'mur', 'brocante', 'balai'] },
-  { nom: 'Le Roi Malade', regle: 'Tous les 4 tours, il pourrit une case du centre, sous ta plus belle pièce s’il peut. Il gagne 1 énergie.', effet: 'malade', don: 1, vise: 1, rage: .04, prof: 3, flou: .1, prudent: 1, reliques: ['cierge'], plus: ['nuage', 'crapaud', 'ronces', 'sabotage'], deck: ['infection', 'infection', 'gel', 'gel', 'piege', 'piege', 'echange', 'bouclier', 'brocante', 'trappe'] },
+  { nom: 'Le Roi Malade', regle: 'Tous les 6 tours, il pourrit une case du centre, sous ta plus belle pièce s’il peut. Il gagne 1 énergie.', effet: 'malade', rythme: 6, force: 3, don: 1, vise: 1, rage: .04, prof: 3, flou: .1, prudent: 1, reliques: ['cierge'], plus: ['nuage', 'crapaud', 'ronces', 'sabotage'], deck: ['infection', 'infection', 'gel', 'gel', 'piege', 'piege', 'echange', 'bouclier', 'brocante', 'trappe'] },
   { nom: 'Le Roi Givré', regle: 'Tous les 3 tours, il gèle pour un tour la pièce dont tu as le plus besoin. Il gagne 3 énergies.', effet: 'givre', don: 3, vise: 1, rage: .06, prof: 3, flou: 0, prudent: 1, reliques: ['cierge', 'manche'], plus: ['verglas', 'palissade', 'gouffre', 'ronces'], deck: ['gel', 'bourrasque', 'mur', 'bouclier', 'bouclier', 'bottes', 'conversion', 'rouleau', 'brocante', 'elan'] },
   { nom: 'Le Roi Fou', regle: 'Tous les 3 tours, une rangée du milieu glisse et il gagne 2 énergies.', effet: 'fou', don: 2, prof: 3, flou: 0, prudent: 1, plus: ['confusion', 'bombe', 'metamorphose', 'perroquet', 'duel'], reliques: ['cachet', 'mouchoir', 'cierge', 'manche'], deck: ['conversion', 'conversion', 'trahison', 'rouleau', 'elan', 'vol', 'piege', 'miroir', 'revenant', 'brocante', 'canon'] },
 ];
@@ -238,18 +241,18 @@ const DUREE = 30;
 // Trois adversaires par acte (`acte`). Chacun a son tour à lui : `reliques`, `sol` (posé au début, voir `plante`) ou `effet` tous les `tous` tours (voir `manege`)
 // Dix cartes au moins et peu de Gourdes : avec huit, l'Épouvantail gelait 17 fois en 31 tours (journal du 29 décembre). Coup de froid : l'Archimage seulement. Vérifier avec CARTES=1 (outils/roi.js) : pas plus de 4 fois la même carte par duel
 const GARDES = [
-  { acte: 0, nom: 'Le Bûcheron', regle: 'Deux remparts barrent le centre pendant 6 tours.', sol: ['mur', 6, [27, 36]], prof: 1, flou: .5, bourde: .25, rang: 'T...RFC.', pions: 'PP.PPPP.', deck: ['tambour', 'mur', 'foudre', 'bouclier', 'catapulte', 'brocante', 'palissade', 'piege', 'ronces', 'balai'] },
-  { acte: 1, nom: 'Le Passeur', regle: 'Tous les 5 tours, il te prend 1 énergie : c’est le péage.', effet: 'peage', tous: 5, prof: 1, flou: .6, bourde: .25, rang: 'TC.FRF..', pions: '.PPPPPP.', deck: ['mur', 'grappin', 'bourrasque', 'echange', 'recrue', 'ronces', 'brocante', 'sabotage', 'tambour', 'palissade', 'piege'] },
-  { acte: 2, nom: 'L’Alchimiste', regle: 'Tous les 9 tours, il change un de ses pions en cavalier.', effet: 'mue', tous: 9, prof: 2, flou: .4, bourde: .2, prudent: 1, rang: 'T..DRF..', pions: 'P.PPPP.P', deck: ['metamorphose', 'crapaud', 'recrue', 'couronne', 'conversion', 'foudre', 'elan', 'gourde', 'brocante', 'ronces', 'mur'] },
-  { acte: 0, nom: 'Le Braconnier', regle: 'Il a caché des ronces sur trois cases du milieu.', sol: ['ronce', 999, 3], prof: 1, flou: .7, bourde: .35, rang: 'T..FRC..', pions: '.PPPPPP.', deck: ['ronces', 'grappin', 'piege', 'foudre', 'mur', 'brocante', 'tambour', 'palissade', 'balai', 'echange'] },
-  { acte: 0, nom: 'L’Épouvantail', regle: 'Un de ses pions est un épouvantail : tes pions n’osent pas le prendre. S’il tombe, un autre se déguise dans les 8 tours.', effet: 'epou', tous: 8, prof: 1, flou: .8, bourde: .4, rang: 'T..FR.C.', pions: 'PPPPPP..', deck: ['tambour', 'mur', 'palissade', 'ronces', 'bouclier', 'brocante', 'balai', 'foudre', 'piege', 'ronces'] },
-  { acte: 1, nom: 'L’Empoisonneur', regle: 'Le duel commence avec deux cases infectées au milieu.', sol: ['inf', 4, 2], prof: 2, flou: .3, rang: 'T.F.R.C.', pions: 'PPPPPP..', deck: ['infection', 'crapaud', 'nuage', 'foudre', 'piege', 'brocante', 'echange', 'ronces', 'infection', 'gourde', 'tambour'] },
-  { acte: 1, nom: 'Le Capitaine pirate', regle: 'Tous les 5 tours, il allume une bombe sur une case vide du milieu.', effet: 'bombe', tous: 5, prof: 2, flou: .3, rang: 'T.F.RC..', pions: '.PPPPPP.', deck: ['canon', 'vol', 'grappin', 'foudre', 'elan', 'brocante', 'gourde', 'trappe', 'bouclier'] },
-  { acte: 2, nom: 'L’Archimage des glaces', regle: 'Tous les 4 tours, il gèle un de tes pions.', effet: 'gele', tous: 4, prof: 2, flou: .1, prudent: 1, rang: 'T.FDR...', pions: 'P.PPPPP.', deck: ['gel', 'verglas', 'bourrasque', 'mur', 'conversion', 'foudre', 'bouclier', 'gourde', 'brocante', 'ronces', 'piege'] },
-  { acte: 2, nom: 'Le Garde-frontière', regle: 'Ses tours commencent avec un bouclier.', reliques: ['enclume'], prof: 1, flou: .5, prudent: 1, rang: 'T.C.RF.T', pions: 'PPP.PPPP', deck: ['mur', 'palissade', 'bouclier', 'tambour', 'elan', 'brocante', 'canon', 'foudre', 'piege', 'catapulte', 'gourde'] },
-  { acte: 3, nom: 'Le Prince du carnaval', regle: 'Tous les 4 tours, une rangée du milieu glisse et il gagne 1 énergie.', effet: 'fou', tous: 4, don: 1, prof: 3, flou: 0, prudent: 1, rang: 'TC.DRF..', pions: 'P.PPPPP.', deck: ['conversion', 'confusion', 'elan', 'vol', 'miroir', 'foudre', 'metamorphose', 'gourde', 'brocante'] },
-  { acte: 3, nom: 'Le Jongleur', regle: 'Il commence avec 2 cartes et 2 énergies de plus.', reliques: ['manche', 'cierge'], prof: 2, flou: 0, prudent: 1, rang: 'T.FDRF..', pions: '.PPPPPP.', deck: ['bombe', 'elan', 'conversion', 'perroquet', 'vol', 'foudre', 'canon', 'gourde', 'brocante'] },
-  { acte: 3, nom: 'Le Dompteur', regle: 'Tous les 8 tours, un cavalier fantôme le sert pendant 3 tours.', effet: 'fauve', tous: 8, prof: 2, flou: .3, prudent: 1, rang: 'TC..RFCT', pions: 'PPP.PPPP', deck: ['bottes', 'mercenaire', 'tambour', 'elan', 'rouleau', 'conversion', 'catapulte', 'gourde', 'brocante', 'foudre', 'mur'] },
+  { acte: 0, nom: 'Le Bûcheron', regle: 'Deux remparts barrent le centre pendant 6 tours.', sol: ['mur', 6, [27, 36]], prof: 1, flou: .5, bourde: .25, rang: 'T...RFC.', pions: 'PP.PPPP.', deck: ['tambour', 'mur', 'bouclier', 'catapulte', 'brocante', 'palissade', 'piege', 'ronces', 'balai', 'balai'] },
+  { acte: 1, nom: 'Le Passeur', regle: 'Tous les 7 tours, il te prend 1 énergie : c’est le péage.', effet: 'peage', tous: 7, prof: 1, flou: .6, bourde: .25, rang: 'TC.FRF..', pions: '.PPPPPP.', deck: ['mur', 'grappin', 'bourrasque', 'echange', 'balai', 'ronces', 'brocante', 'sabotage', 'tambour', 'palissade', 'piege'] },
+  { acte: 2, nom: 'L’Alchimiste', regle: 'Tous les 12 tours, il change un de ses pions en cavalier.', effet: 'mue', tous: 12, prof: 2, flou: .4, bourde: .2, prudent: 1, rang: 'T..DRF..', pions: 'P.PPPP.P', deck: ['metamorphose', 'crapaud', 'recrue', 'couronne', 'conversion', 'mur', 'piege', 'gourde', 'brocante', 'ronces', 'mur'] },
+  { acte: 0, nom: 'Le Braconnier', regle: 'Il a caché des ronces sur trois cases du milieu.', sol: ['ronce', 999, 3], prof: 1, flou: .9, bourde: .5, rang: 'T..FRC..', pions: '.PPPPPP.', deck: ['ronces', 'grappin', 'piege', 'foudre', 'mur', 'brocante', 'tambour', 'palissade', 'balai', 'echange'] },
+  { acte: 0, nom: 'L’Épouvantail', regle: 'Un de ses pions est un épouvantail : tes pions n’osent pas le prendre. S’il tombe, un autre se déguise dans les 8 tours.', effet: 'epou', tous: 8, prof: 1, flou: .5, bourde: .2, rang: 'T..FR.C.', pions: 'PPPPPP..', deck: ['tambour', 'mur', 'elan', 'ronces', 'bouclier', 'brocante', 'balai', 'foudre', 'piege', 'ronces'] },
+  { acte: 1, nom: 'L’Empoisonneur', regle: 'Le duel commence avec deux cases infectées au milieu.', sol: ['inf', 4, 2], prof: 2, flou: 0, prudent: 1, rang: 'T.F.R.C.', pions: 'PPPPPP..', deck: ['infection', 'crapaud', 'nuage', 'foudre', 'piege', 'brocante', 'echange', 'elan', 'infection', 'gourde', 'tambour'] },
+  { acte: 1, nom: 'Le Capitaine pirate', regle: 'Tous les 5 tours, il allume une bombe sur une case vide du milieu.', effet: 'bombe', tous: 5, prof: 2, flou: 0, prudent: 1, rang: 'T.F.RC..', pions: '.PPPPPP.', deck: ['canon', 'vol', 'grappin', 'foudre', 'elan', 'brocante', 'gourde', 'trappe', 'bouclier'] },
+  { acte: 2, nom: 'L’Archimage des glaces', regle: 'Tous les 4 tours, il gèle un de tes pions et gagne 2 énergies.', effet: 'gele', tous: 4, don: 2, prof: 2, flou: .1, prudent: 1, rang: 'T.FDR...', pions: 'P.PPPPP.', deck: ['gel', 'verglas', 'bourrasque', 'mur', 'conversion', 'foudre', 'bouclier', 'gourde', 'brocante', 'ronces', 'piege'] },
+  { acte: 2, nom: 'Le Garde-frontière', regle: 'Ses tours commencent avec un bouclier.', reliques: ['enclume'], prof: 1, flou: .5, prudent: 1, rang: 'T.C.RF.T', pions: 'PPP.PPPP', deck: ['mur', 'palissade', 'bouclier', 'tambour', 'ronces', 'brocante', 'canon', 'foudre', 'piege', 'catapulte', 'gourde'] },
+  { acte: 3, nom: 'Le Prince du carnaval', regle: 'Tous les 3 tours, une rangée du milieu glisse et il gagne 2 énergies.', effet: 'fou', tous: 3, don: 2, prof: 3, flou: 0, prudent: 1, rang: 'TC.DRF..', pions: 'P.PPPPP.', deck: ['conversion', 'confusion', 'elan', 'vol', 'miroir', 'foudre', 'metamorphose', 'gourde', 'brocante'] },
+  { acte: 3, nom: 'Le Jongleur', regle: 'Il commence avec 2 cartes et 2 énergies de plus.', reliques: ['manche', 'cierge'], prof: 2, flou: 0, prudent: 1, rang: 'TCFDRF..', pions: '.PPPPPP.', deck: ['bombe', 'elan', 'conversion', 'perroquet', 'vol', 'foudre', 'canon', 'gourde', 'brocante'] },
+  { acte: 3, nom: 'Le Dompteur', regle: 'Tous les 7 tours, un cavalier fantôme le sert pendant 3 tours.', effet: 'fauve', tous: 7, prof: 2, flou: 0, prudent: 1, rang: 'TC..RFCT', pions: 'PPP.PPPP', deck: ['bottes', 'mercenaire', 'tambour', 'elan', 'rouleau', 'conversion', 'catapulte', 'gourde', 'brocante', 'foudre', 'mur'] },
 ];
 // Le dernier château, caché : le joueur affronte son double (`E.double`), avec son paquet, ses reliques et son pouvoir. Il s'ouvre si chaque roi a été battu avec sa propre arme (`ARMES`, dans l'ordre des rois)
 const ARMES = [['recrue', 'renfort'], ['infection', 'nuage'], ['gel', 'verglas'], ['seisme']], DUREE_D = 50, DOUBLE = { nom: 'Ton double', regle: 'Il a ton paquet, tes reliques, ton pouvoir et tes meilleurs enchaînements. Après 50 tours, la plus forte armée l’emporte.', prof: 3, flou: 0, prudent: 1 };
@@ -302,7 +305,7 @@ function jouerCarte(E, iMain, cibles = []) {
   const c = E.tour, J = E.j[c], k = J.main[iMain], C = CARTES[k]; if (!C || !jouable(E, c, k) || cibles.length !== C.n) return false;
   for (let i = 0; i < C.n; i++) if (!C.cibles(E, c, cibles.slice(0, i)).includes(cibles[i])) return false;
   const moins = cadeau(E, c, k); J.energie -= prix(E, c, k); if (moins) { J.don = 1; dit(E, 'cadeau', { c }); } if (offerte(E, c, k)) J.offertes.splice(J.offertes.indexOf(k), 1); J.jouees++; J.main.splice(iMain, 1); dit(E, 'carte', { c, carte: k, cibles, i: iMain }); dit(E, 'energie', { c, n: J.energie });
-  if (E.memo && !c) { E.memo.cartes.push(k); E.memo.l.push(k); if (!E.garde && !E.double && !E.defi && ARMES[E.roi].includes(k) && !E.memo.arme) { E.memo.arme = 1; dit(E, 'arme', {}); } }
+  E.joue = 1; if (E.memo && !c) { E.memo.cartes.push(k); E.memo.l.push(k); if (!E.garde && !E.double && !E.defi && ARMES[E.roi].includes(k) && !E.memo.arme) { E.memo.arme = 1; dit(E, 'arme', {}); } }
   if (E.double && c) { E.suite = [...(E.suite || []), k]; const s = E.suite.slice().sort().join(), q = E.double.find(x => x.l.slice().sort().join() === s); if (q && !(E.dits || []).includes(s)) { E.dits = [...(E.dits || []), s]; dit(E, 'souvenir', { l: q.l }); } }
   C.effet(E, c, cibles); if (C.fois) J.fois = { ...J.fois, [k]: deja(E, c, k) + 1 }; if ((J.volees || []).includes(k) || !C.fois || J.fois[k] < C.fois) defausse(E, c, k); if (c && !E.duo && GLACE.includes(k) && domine(E)) J.glace = (J.glace || 0) + 1; E.j.forEach(oublie); return true;
 }
@@ -324,14 +327,14 @@ function debut(E) { E.coups = 1; E.second = false; E.rou = 0; if (E.double) E.su
 function finTour(E) {
   if (E.fin != null) return; const c = E.tour; if (!c) souviens(E); if (a(E, c, 'clochette') && echec(E, 1 - c)) gagne(E, c, 1, 'clochette');
   for (let i = 0; i < 64; i++) { const p = E.b[i]; if (!p || p.c !== c) continue; if (p.gel) majP(E, i, { gel: p.gel - 1 }); if (p.bou && p.bou < 99) majP(E, i, { bou: p.bou - 1 }); if (p.ref) { if (p.ref <= 1) tue(E, i, 'reflet'); else change(E, i, { ref: p.ref - 1 }); } }
-  E.rou = 0; E.tour = 1 - c; if (!E.tour) { manche(E); if ((E.garde || E.double) && !E.leger && E.fin == null && E.n > (E.double ? DUREE_D : DUREE)) { const f = E.b.reduce((t, p) => t + (p && p.t !== 'R' ? VAL[p.t] * (p.c ? -1 : 1) : 0), 0); E.temps = 1; E.fin = f >= 0 ? 0 : 1; return; } } else if (E.mal >= 2 && !E.garde) hante(E); debut(E);
+  E.rou = 0; E.joue = 0; E.tour = 1 - c; if (!E.tour) { manche(E); if ((E.garde || E.double) && !E.leger && E.fin == null && E.n > (E.double ? DUREE_D : DUREE)) { const f = E.b.reduce((t, p) => t + (p && p.t !== 'R' ? VAL[p.t] * (p.c ? -1 : 1) : 0), 0); E.temps = 1; E.fin = f >= 0 ? 0 : 1; return; } } else if (E.mal >= 2 && !E.garde) hante(E); debut(E);
 }
 // Où le roi envoie sa magie, au début du tour du joueur : jamais au hasard. Givré gèle la pièce dont l'absence coûte le plus, sans jamais fabriquer un mat ; Malade pourrit la case du centre sous la plus belle pièce
 function viseGel(E) {
   const l = mienne(E, 0, p => !p.gel && p.t !== 'R'); let b = -1, max = -9999; for (const i of l) { const F = leger(E); F.b[i] = { ...E.b[i], gel: 1 }; if (!legaux(F).length) continue; const v = -cherche(F, 1, -9999, 9999); if (v > max) { max = v; b = i; } } return b;
 }
 const viseRot = E => { const l = cases(i => (i >> 3) > 1 && (i >> 3) < 5 && !E.sol[i]), n = i => { const p = E.b[i]; return p && p.t !== 'R' ? VAL[p.t] * (p.c ? -1 : 1) : 0; }, notes = l.map(i => n(i) + .3 * voisines(i, DROIT).reduce((t, j) => t + n(j), 0)), m = Math.max(...notes); return l.filter((_, k) => notes[k] === m); };
-const PERIODE = { malade: 4, givre: 3, fou: 3 };
+const PERIODE = { malade: 4, givre: 3, fou: 3 }, rythme = R => R.rythme || PERIODE[R.effet]; // `rythme` : tous les combien de tours sa magie agit ; `force` : celle de l'infection du Roi Malade
 function hante(E) { // deuxième malédiction, au début du tour du roi : sa première pièce perdue revient près de lui, une fois par duel. Jamais pour parer un échec ni pour en donner un : elle attend alors le tour suivant
   if (E.hante || E.leger || echec(E, 1)) return; const M = E.j[1].morts, k = M.findIndex(t => t !== 'P'); if (k < 0) return; const t = M[k];
   const l = cases(i => i > 39 && vide(E, i) && !E.sol[i]).filter(i => { E.b[i] = { id: 0, t, c: 1, m: 1 }; const non = echec(E, 0); E.b[i] = null; return !non; }), y = Math.max(...l.map(i => i >> 3)); if (!l.length) return; // le plus près possible du bord
@@ -360,7 +363,7 @@ function manche(E) { // après le coup de l'adversaire : le plateau vit
   for (const i of bombes) { dit(E, 'boum', { i }); for (const j of autour(i)) if (E.b[j] && E.b[j].t !== 'R') tue(E, j, 'boum'); }
   for (const [i, n, c] of neufs) pose(E, i, { k: 'inf', n, c });
   const ef = E.duo || E.defi ? '' : chef(E).effet, dire = () => { dit(E, 'roi', { ef }); if (chef(E).don) gagne(E, 1, chef(E).don); }; // sa magie lui rapporte aussi de l'énergie
-  if (ef === 'malade' && E.n % 4 === 0) { const l = cases(i => (i >> 3) > 1 && (i >> 3) < 5 && !E.sol[i]); if (l.length) { dire(); pose(E, pris(E, chef(E).vise ? viseRot(E) : l), { k: 'inf', n: 4, c: 1 }); } }
+  if (ef === 'malade' && E.n % rythme(chef(E)) === 0) { const l = cases(i => (i >> 3) > 1 && (i >> 3) < 5 && !E.sol[i]); if (l.length) { dire(); pose(E, pris(E, chef(E).vise ? viseRot(E) : l), { k: 'inf', n: chef(E).force || 4, c: 1 }); } }
   if (ef === 'givre' && E.n % 3 === 0) { const l = mienne(E, 0, p => !p.gel); const i = !l.length ? -1 : chef(E).vise ? viseGel(E) : pris(E, l); if (i >= 0) { dire(); majP(E, i, { gel: 1 }); } }
   if (ef && chef(E).tous) { if (E.n % chef(E).tous === 0) manege(E, ef, dire); return; }
   if (ef === 'fou' && E.n % 3 === 0) { dire(); seisme(E, 2 + Math.floor(hasard(E) * 4)); }
@@ -371,7 +374,7 @@ const leger = E => ({ b: E.b.slice(), sol: E.sol, tour: E.tour, coups: E.coups, 
 function suite(E, m) { const F = leger(E); jouerCoup(F, m); if (F.coups <= 0) { F.tour = 1 - F.tour; F.coups = 1; F.second = false; F.rou = 0; } return F; }
 let RAGE = 0; // envie d'attaquer du roi qui réfléchit : ses pièces valent plus près du roi d'en face, ses pions plus en avant
 function evalue(E, c) {
-  if (E.fin != null) return E.fin === c ? 1000 : -1000; let s = 0, m = 0; const R = [0, 0]; let bombes = null;
+  if (E.fin != null) return E.fin === 2 ? 0 : E.fin === c ? 1000 : -1000; let s = 0, m = 0; const R = [0, 0]; let bombes = null;
   for (let i = 0; i < 64; i++) {
     const p = E.b[i], so = E.sol[i]; if (so && so.k === 'bombe') (bombes || (bombes = [])).push(i); if (!p) continue; const x = i & 7, y = i >> 3, av = p.c ? 7 - y : y, ctr = 3.5 - Math.max(Math.abs(x - 3.5), Math.abs(y - 3.5)); let v = VAL[p.t] * (p.ref ? .3 : 1); if (p.t === 'R') R[p.c] = i; m += p.c === c ? v : -v;
     if (p.t === 'P') v += av * av * .022 + ctr * .05 + (p.cour ? .8 : 0); else if (p.t === 'R') v += av > 0 ? -.25 * av : (x > 5 || x < 3 ? .35 : 0); else v += ctr * (p.t === 'D' ? .02 : .1) + (av ? .12 : 0);
@@ -387,15 +390,16 @@ function evalue(E, c) {
   return s;
 }
 const poids = (E, m) => { const q = E.b[m.d]; return q ? (q.t === 'R' ? 100 : VAL[q.t] * 10 - VAL[E.b[m.a].t]) : m.k === 'rouleau' ? 1 : 0; };
+const nulle = (E, c) => E.b.some(p => p && p.c === c && p.gel) ? evalue(E, c) : 0; // retenu par la glace : il passe son tour
 function cherche(E, prof, al, be) {
   const c = E.tour; if (E.fin != null) return evalue(E, c) * (1 + prof * .01);
   let l = coups(E), best = -9999; const calme = prof < 0 || (!prof && !echec(E, c)); // un échec se regarde un coup plus loin
   if (l.some(m => E.b[m.d] && E.b[m.d].t === 'R')) return 1000 * (1 + prof * .01); // avant toute coupure, sinon l'adversaire ignore les échecs
   if (calme) { best = evalue(E, c); if (best >= be || prof < -4) return best; if (best > al) al = best; l = l.filter(m => E.b[m.d]); }
-  else if (!l.length) return evalue(E, c);
+  else if (!l.length) return echec(E, c) ? evalue(E, c) : nulle(E, c);
   for (const m of l) m.w = poids(E, m); l.sort((x, y) => y.w - x.w);
   for (const m of l) { const F = suite(E, m), v = F.tour === c && F.fin == null ? cherche(F, prof - 1, al, be) : -cherche(F, prof - 1, -be, -al); if (v > best) best = v; if (v > al) al = v; if (al >= be) break; }
-  return best < -900 && !calme && !echec(E, c) ? evalue(E, c) : best; // bloqué sans échec : pas un mat, il passe son tour
+  return best < -900 && !calme && !echec(E, c) ? nulle(E, c) : best; // bloqué sans échec : pat
 }
 // Deux coups d'affilée de l'adversaire de `c` (carte Élan) peuvent-ils mater ? F : position après le coup de c
 function fragile(F, c) {
@@ -437,7 +441,8 @@ function reflechit(E, niv) { // rend { carte, cibles } ou { coup } ou {} s'il n'
       if (CARTES[k].hasard) { const v = CARTES[k].vaut(J, E.j[1 - c]); if (coince ? CARTES[k].donne : v > 0) essais.push({ g: Math.max(v, .05 + prixC * .3) - prixC * .3, carte: i, cibles: [] }); return; }
       const t = toutesCibles(E, c, k).map(cibles => { const F = essaie(E, c, k, cibles); return { F, cibles, s: evalue(F, c) + Math.random() * .05 }; }).filter(({ F }) => !coince || !echec(F, c) || unPermis(F, c)).sort((x, y) => y.s - x.s).slice(0, 7);
       const envie = CARTES[k].attrait ? CARTES[k].attrait(J) : 0; if (envie < -1) return;
-      const cout = base + .3 * prixC + .15 - envie; for (const { F, cibles } of t) if (!echec(F, c) || unPermis(F, c)) { const g = cherche(F, 2, cout + (soi ? -.9 : Math.max(0, haut)), 9999) - cout; haut = Math.max(haut, g); essais.push({ g, carte: i, cibles }); } // sous `haut`, la valeur exacte ne sert à rien
+      const cout = base + .3 * prixC + .15 - envie; for (const { F, cibles } of t) if (l.length ? unPermis(F, c) : !echec(F, c) || unPermis(F, c)) { // jamais une carte qui l'enferme : il s'en servait pour voler un pat quand il perdait
+        const g = cherche(F, 2, cout + (soi ? -.9 : Math.max(0, haut)), 9999) - cout; haut = Math.max(haut, g); essais.push({ g, carte: i, cibles }); } // sous `haut`, la valeur exacte ne sert à rien
     });
     if (soi) for (const e of essais) if (e.g > -.9) e.g += envieM(J.main[e.carte]); // jamais une carte qui lui coûterait une pièce
     essais.sort((x, y) => y.g - x.g); if (essais.length && essais[0].g > 0) return { carte: essais[0].carte, cibles: essais[0].cibles }; if (peutJeter(E) && (coince || (E.double && J.main.length > 2 && !J.main.some(k => jouable(E, c, k)) && E.n > 3))) return { jette: 1 };
@@ -446,13 +451,14 @@ function reflechit(E, niv) { // rend { carte, cibles } ou { coup } ou {} s'il n'
   const notes = []; let best = null, al = -9999; for (const m of l) m.w = poids(E, m); l.sort((x, y) => y.w - x.w);
   for (const m of l) { const F = suite(E, m), meme = F.tour === c && F.fin == null, borne = al - flou - .01, v = (meme ? cherche(F, prof - 1, borne, 9999) : -cherche(F, prof - 1, -9999, -borne)) + Math.random() * (flou + .01); if (v > al) { al = v; best = m; } if (niv.prudent) notes.push([v, m]); }
   const ef = c && !E.duo && niv.vise ? niv.effet : ''; // sa magie tombe juste après ce coup : il choisit parmi ses meilleurs coups celui qu'elle sert le mieux
-  if ((ef === 'givre' || ef === 'malade') && notes.length > 1 && E.coups === 1 && (E.n + 1) % PERIODE[ef] === 0) { notes.sort((x, y) => y[0] - x[0]); const s = notes[0][0]; let haut = -9999; for (const q of notes.slice(0, 8)) { if (q[0] < s - 2.5) break; const F = suite(E, q[1]); if (F.fin != null || F.tour) continue;
-    if (ef === 'givre') { const i = viseGel(F); if (i >= 0) F.b[i] = { ...F.b[i], gel: 1 }; } else { const l = viseRot(F); if (l.length) { F.sol = E.sol.slice(); F.sol[l[0]] = { k: 'inf', n: 4, c: 1 }; } } q[0] = -cherche(F, prof - 1, -9999, 9999); if (q[0] > haut) { haut = q[0]; best = q[1]; } } }
+  if ((ef === 'givre' || ef === 'malade') && notes.length > 1 && E.coups === 1 && (E.n + 1) % rythme(niv) === 0) { notes.sort((x, y) => y[0] - x[0]); const s = notes[0][0]; let haut = -9999; for (const q of notes.slice(0, 8)) { if (q[0] < s - 2.5) break; const F = suite(E, q[1]); if (F.fin != null || F.tour) continue;
+    if (ef === 'givre') { const i = viseGel(F); if (i >= 0) F.b[i] = { ...F.b[i], gel: 1 }; } else { const l = viseRot(F); if (l.length) { F.sol = E.sol.slice(); F.sol[l[0]] = { k: 'inf', n: niv.force || 4, c: 1 }; } } q[0] = -cherche(F, prof - 1, -9999, 9999); if (q[0] > haut) { haut = q[0]; best = q[1]; } } }
   if (niv.prudent && notes.length > 1 && E.coups === 1 && E.j[1 - c].energie >= 2) { notes.sort((x, y) => y[0] - x[0]); const s = notes[0][0]; for (const [v, m] of notes.slice(0, 7)) { if (v < s - 1.5) break; if (!fragile(suite(E, m), c)) { best = m; break; } } } // se méfie d'Élan : 2 énergies plus celle du prochain tour
-  return best ? { coup: { a: best.a, d: best.d, k: best.k } } : {};
+  let p; if (best && E.b[best.a].t === 'P' && (best.d >> 3) === (c ? 0 : 7)) { let haut = -9999; for (const q of ['D', 'C', 'T', 'F']) { const F = suite(E, { ...best, p: q }), v = F.tour === c ? evalue(F, c) : -cherche(F, 1, -9999, 9999); if (v > haut + .5) { haut = v; p = q; } } } // presque toujours une dame, sauf si elle fait pat ou si un cavalier mate
+  return best ? { coup: { a: best.a, d: best.d, k: best.k, ...(p && p !== 'D' ? { p } : {}) } } : {};
 }
 
-return { ARMES, DUREE_D, DOUBLE, retiens, copie, joueT, trace, avecCartes, estMat, coupMat, matEnUn, repliques, HEROS, POUVOIRS, MALEDICTIONS, peutJeter, jette, VAL, NOMS, CARTES, RELIQUES, DEPART, maxi, ROIS, GARDES, DUREE, chef, ENERGIE_MAX, MAIN_MAX, nouveau, coups, coupsDe, jouerCoup, jouerCarte, jouable, prix, finTour, ia, menaces, echec, legaux, legauxDe, issue, mat, evalue };
+return { ARMES, DUREE_D, DOUBLE, retiens, copie, joueT, trace, avecCartes, estMat, coupMat, matEnUn, repliques, HEROS, POUVOIRS, MALEDICTIONS, peutJeter, jette, VAL, NOMS, CARTES, RELIQUES, DEPART, maxi, ROIS, GARDES, DUREE, chef, ENERGIE_MAX, MAIN_MAX, nouveau, coups, coupsDe, jouerCoup, jouerCarte, jouable, prix, finTour, ia, menaces, echec, legaux, legauxDe, issue, mat, pat, bloque, evalue };
 })();
 if (typeof module !== 'undefined') module.exports = Core;
 else if (typeof document === 'undefined' && typeof self !== 'undefined') self.onmessage = e => self.postMessage(Core.ia(e.data));

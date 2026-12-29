@@ -351,6 +351,7 @@ const RECIT = {
   async sou(e) {
     if (rel(e.c) && !enFace.S.magie) { const P = enFace; mime(P, 'piece', 1.2); await attend(.3); Sons.jouer('pile'); const a = bout(P), o = maille(gPiece, scene, matPiece); await anime(.6, u => { o.position.set(a.x, a.y + .3 + Math.sin(u * Math.PI) * 2.1, a.z - .5); o.rotation.set(u * 30, 0, .4); magie.etin(o.position.x, o.position.y, o.position.z, '#ffd45c', 0, 0, 0, .3, 0, .8); }); scene.remove(o); magie.gerbe(a.x, a.y + .3, a.z - .5, 14, '#ffd45c', 1.6, 4); return attend(.15); }
     const p = enMonde(rel(e.c) ? 0 : -.85, rel(e.c) ? .55 : -.55, 14); Sons.jouer('sous'); for (let i = 0; i < 22; i++) magie.etin(p.x + Math.random() * .8 - .4, p.y, p.z + Math.random() * .8 - .4, '#ffd45c', Math.random() * 3 - 1.5, 2 + Math.random() * 3, Math.random() * 2 - 1, .9, 6, 1.5); await attend(.35); },
+  async trie(e) { if (rel(e.c)) annonce(tr('Deux cartes jetées')); Sons.jouer('melange'); await attend(.35); },
   async jette(e) { const lui = rel(e.c); if (!lui) nMain = 0; Sons.jouer('melange'); Sons.jouer((lui ? enFace : mesMains()).S.rire); annonce(tr('Nouvelle main !')); await attend(.3); },
   async deserte(e) { // elle sort un drapeau blanc, puis quitte la table en sautillant
     const v = vue(e.id); if (rel(v.p.c)) eclaireP(); maille(gFanion, v.g); Sons.jouer('envol'); await anime(.4, u => { v.g.position.y = Math.sin(u * Math.PI) * .5; v.g.rotation.y = u * Math.PI * 2; });
@@ -384,7 +385,7 @@ const RECIT = {
   async elan() { Sons.jouer('magie'); magie.embrase(1.6); for (const v of vues.values()) if (v.p.c === E.tour) magie.etin(v.g.position.x, .3, v.g.position.z, '#ff8a3c', 0, 2.4, 0, .7, 0, 2); await attend(.25); },
   carte: e => joueCarte(e.carte, rel(e.c), e.cibles),
   tour(e) { magie.camp = e.c; },
-  async pat(e) { dire(''); const v = [...vues.values()].find(w => w.p.t === 'R' && w.p.c === e.c); if (v) gros([v.g.position], 2.8, 1); Sons.jouer('non'); annonce(tr('Pat !')); await attend(.9); },
+  async pat(e) { dire(''); if (e.rois) { Sons.jouer('non'); annonce(tr('Deux rois seuls !')); return attend(.9); } const v = [...vues.values()].find(w => w.p.t === 'R' && w.p.c === e.c); if (v) gros([v.g.position], 2.8, 1); Sons.jouer('non'); annonce(tr('Pat !')); await attend(.9); },
   async mat(e) { dire(''); const v = [...vues.values()].find(w => w.p.t === 'R' && w.p.c === e.c); if (v) gros([v.g.position], 2.8, 1); annonce(tr('Échec et mat !')); await attend(.75); },
   async roi(e) { const r = chef(E); annonce(r.nom); Sons.jouer('ennemi'); magie.embrase(1.4); secousse = .15; const w = [...vues.values()].find(v => v.p.t === 'R' && v.p.c); if (w) { const [x, z] = [w.g.position.x, w.g.position.z]; if (e.ef === 'givre') magie.pics(x, z, 1.2); else if (e.ef === 'malade') { magie.bulles(x, z, '#b8ee4a', 34); magie.fumee(x, z, '#a9c24a', 10); } else confettis(x, 1.2, z, 50, 3.6); anime(.5, u => coin(w, u, 1)); } await attend(.8); },
   async relique(e) { if (!e.c) { const el = document.querySelector(`#reliques [data-r=${e.r}]`); if (el && el.animate) el.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.5) rotate(-12deg)' }, { transform: 'scale(1)' }], 450); Sons.jouer('magie'); } },
@@ -494,7 +495,7 @@ const auDoigt = (b, k, mot, clic) => { b.onclick = () => doigt ? regarde(b, k, u
 $('loupe').onclick = e => { if (!loupe) return; const r = $('loupe').firstChild.getBoundingClientRect(); if (e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom) return loupe.suite(); Sons.jouer('carte'); baisse(); };
 const refus = k => E.j[cote].energie < Core.prix(E, cote, k) ? tr('Pas assez d’énergie') : tr(CARTES[k].refus || 'Aucune cible pour cette carte');
 const motMain = k => verrou || E.tour !== cote ? tr('Attends ton tour') : mode === 'tuto' && etapeT().carte !== k ? tr('Pas encore, suis la leçon') : Core.jouable(E, cote, k) ? tr('Appuie encore pour la jouer') : refus(k);
-const touche = (b, i) => { const k = E.j[cote].main[i]; if (doigt) regarde(b, k, Core.prix(E, cote, k), motMain(k), () => { if (motMain(k) !== tr('Appuie encore pour la jouer')) return Sons.jouer('non'); baisse(); prendCarte(i); }, i); else prendCarte(i); };
+const touche = (b, i) => { const k = E.j[cote].main[i]; if (doigt && !tri) regarde(b, k, Core.prix(E, cote, k), motMain(k), () => { if (motMain(k) !== tr('Appuie encore pour la jouer')) return Sons.jouer('non'); baisse(); prendCarte(i); }, i); else prendCarte(i); };
 // Une gemme = son contour ; la table (le plat du dessus) est le même contour réduit, et chaque facette entre les deux prend la lumière selon son côté
 const GEMMES = [['#e0283c', [[7, 2], [17, 2], [23, 9], [12, 26], [1, 9]]], ['#ff7a1f', [[12, 1], [20, 10], [21, 18], [12, 27], [3, 18], [4, 10]]], ['#22b45a', [[7, 2], [17, 2], [21, 7], [21, 21], [17, 26], [7, 26], [3, 21], [3, 7]]], ['#1fc7c4', [[12, 1], [22, 11], [12, 27], [2, 11]]], ['#2f6cf0', [[12, 1], [22, 7], [22, 21], [12, 27], [2, 21], [2, 7]]], ['#a13cf0', [[9, 1], [17, 4], [21, 17], [14, 27], [4, 22], [4, 9]]]].map(([c, p]) => {
   const n = p.length, m = [0, 1].map(k => p.reduce((s, q) => s + q[k], 0) / n), t = p.map(q => q.map((v, k) => m[k] + (v - m[k]) * .52 - (k ? .8 : 0))), pt = l => l.map(q => q.map(v => v.toFixed(1)).join()).join(' '), b = new THREE.Color(c), mix = (l, s) => '#' + b.clone().lerp(new THREE.Color(l > 0 ? '#ffffff' : '#12061e'), Math.abs(l) * s).getHexString();
@@ -505,7 +506,7 @@ const gemmes = (el, n) => { const av = el.n; if (av === n) return; el.n = n; el.
 function dire(t, s) { if (mode === 'tuto') t = ''; $('dire').classList.toggle('cache', !t); $('dire').innerHTML = t ? t + (s ? `<small>${s}</small>` : '') : ''; }
 function affiche() {
   const J = E.j[cote], A = E.j[1 - cote], n = J.main.length; gemmes(document.querySelector('#moi .force'), J.energie); gemmes(document.querySelector('#adv .force'), A.energie);
-  $('tas').innerHTML = mode === 'defi' ? tr('Tour {n} sur 2', { n: Math.min(2, E.n) }) : tr('Tour {n}', { n: Math.max(1, E.n) }) + '<br>' + tr('Pioche {n}', { n: J.pioche.length });
+  $('tas').innerHTML = mode === 'defi' ? tr('Tour {n} sur 2', { n: Math.min(2, E.n) }) : tr('Tour {n}', { n: Math.max(1, E.n) }) + '<br>' + tr('Pioche {n}', { n: J.pioche.length }) + '<br>' + tr('Mélanges {n}', { n: Core.MELANGES - (J.melanges || 0) });
   if (carte == null && nMain > n) nMain = n; $('main').innerHTML = ''; J.main.forEach((k, i) => {
     const b = boutonCarte(k, Core.prix(E, cote, k), () => touche(b, i)), a = i - (n - 1) / 2, ok = !verrou && E.tour === cote && Core.jouable(E, cote, k) && (mode !== 'tuto' || montree(k)); if (mode === 'tuto' && !verrou && montree(k)) b.classList.add('guide'); b.classList.add(ok ? 'prete' : 'attend'); if (E.tour === cote && !Core.jouable(E, cote, k)) b.classList.add('cher'); if (carte && carte.i === i) b.classList.add('prise'); if (i >= nMain) b.classList.add('neuve');
     b.style.setProperty('--r', a * 3.4 + 'deg'); b.style.setProperty('--y', a * a * 3 + 'px'); b.style.setProperty('--d', i * -.7 + 's'); $('main').append(b);
@@ -513,8 +514,10 @@ function affiche() {
   if (loupe && loupe.i >= 0) { const { i, k, c } = loupe; if (!carte && c === cote && J.main[i] === k) { loupe.b = $('main').children[i]; loupe.b.classList.add('vue'); $('loupe').querySelector('p').textContent = motMain(k); } else baisse(); }
   explique(); if (n > nMain) Sons.jouer(nMain ? 'pioche' : 'melange'); nMain = n; $('reliques').innerHTML = J.reliques.map(r => `<img src="${IMG[r]}" data-r="${r}" alt="${RELIQUES[r].nom}">`).join('');
   $('reliques').querySelectorAll('img').forEach(m => { m.onpointerenter = e => bulle(e, RELIQUES[m.dataset.r].nom, RELIQUES[m.dataset.r].texte); m.onpointerleave = () => bulle(); });
+  { const b = $('trie'), peut = !verrou && mode !== 'tuto' && mode !== 'defi' && Core.peutTrier(E, cote); if (!peut) tri = null; b.classList.toggle('cache', !peut); b.textContent = tri ? tr('Annuler') : tr('Jeter 2 cartes'); $('main').classList.toggle('tri', !!tri); if (tri) [...$('main').children].forEach((b, i) => { b.classList.remove('cher', 'attend'); b.classList.add('prete'); b.classList.toggle('prise', tri.includes(i)); }); }
   montrePouvoir(J); const bloque = !verrou && !Core.legaux(E).length; $('passe').classList.toggle('cache', !bloque); if (bloque) $('passe').textContent = Core.echec(E, cote) ? tr('Coucher mon roi') : mode !== 'tuto' && Core.bloque(E) ? tr('Déclarer pat') : tr('Passer le tour');
   $('main').classList.toggle('cachee', mode === 'local' && vuPar !== cote); if (verrou) dire(E.fin == null && E.tour !== cote && mode !== 'local' ? tr('{nom} réfléchit…', { nom: E.duo ? tr(PERSOS[gens()[1 - cote]]) : chef(E).nom }) : '');
+  else if (tri) dire(tri.length ? tr('Choisis encore une carte') : tr('Choisis deux cartes à jeter'), tr('Tu en reprends une dans ta défausse'));
   else if (carte) dire(tr(carte.C.dire[carte.cibles.length]), tr('Clic sur la carte pour annuler'));
   else if (E.coups > 1) dire(tr('Élan : joue deux coups')); else if (E.second) dire(tr('Encore un coup')); else if (Core.menaces(E, cote).length) dire(tr('Ton roi est en échec !'), sort === 'carte' ? tr('Aucun coup ne le sauve : trouve la bonne carte') : tr('Tu dois le mettre à l’abri ce tour')); else dire('');
 }
@@ -538,6 +541,7 @@ function execute(a) {
   if (a.k === 'coup') { const m = Core.legaux(E).find(m => m.a === a.a && m.d === a.d); if (!m) return false; const c = 'TFC'.split('').includes(a.p) ? { ...m, p: a.p } : m; noteCoup(c); Core.jouerCoup(E, c); return true; }
   if (a.k === 'carte') { const k = E.j[E.tour].main[a.i], ok = Array.isArray(a.cibles) && Core.jouerCarte(E, a.i, a.cibles); if (ok) noteCarte(k, a.cibles); return ok; }
   if (a.k === 'jette') { ecritJ('J'); return Core.jette(E); }
+  if (a.k === 'trie') { const J = E.j[E.tour]; if (!Core.trie(E, a.l)) return false; ecritJ('T' + a.l.map(i => CASES[i]).join('')); if (E.tour === cote) nMain = J.main.length - 1; return true; }
   if (a.k !== 'passe' || Core.legaux(E).length) return false; ecritJ('P'); passe(); return true;
 }
 const passe = () => { if (Core.echec(E, E.tour)) Core.mat(E); else if (mode !== 'tuto' && Core.bloque(E)) Core.pat(E); else E.coups = 0; }; // sans aucun coup : mat, pat, ou tour perdu si c'est la glace qui retient
@@ -560,7 +564,7 @@ async function suite() {
     if (sort || Core.echec(E, E.tour)) { if (E.n !== crie) annonce(tr('Échec !')); crie = E.n; } affiche(); let coup;
     if (mode === 'tuto') { await attend(1); if (E !== P) return; execute(REPLIQUES.shift() || { k: 'passe' }); }
     else if (mode === 'ligne') { const m = await Salon.recoit(); if (E !== P || !m) return; if (m.e !== empreinte() || !m.a || !execute(m.a)) { Salon.ferme(); return coupure(tr('Les deux échiquiers ne sont plus d’accord.')); } coup = m.a.k === 'coup'; }
-    else { const [r] = await Promise.all([pense(), attend(.55)]); if (E !== P) return; coup = !!r.coup; if (r.jette) { ecritJ('J'); Core.jette(E); } else if (r.coup) { noteCoup(r.coup); Core.jouerCoup(E, r.coup); } else if (r.carte != null) { const k = E.j[E.tour].main[r.carte]; if (Core.jouerCarte(E, r.carte, r.cibles)) noteCarte(k, r.cibles); else { ecritJ('P'); E.coups = 0; } } else { ecritJ('P'); passe(); } }
+    else { const [r] = await Promise.all([pense(), attend(.55)]); if (E !== P) return; coup = !!r.coup; if (r.jette) { ecritJ('J'); Core.jette(E); } else if (r.trie) execute({ k: 'trie', l: r.trie }); else if (r.coup) { noteCoup(r.coup); Core.jouerCoup(E, r.coup); } else if (r.carte != null) { const k = E.j[E.tour].main[r.carte]; if (Core.jouerCarte(E, r.carte, r.cibles)) noteCarte(k, r.cibles); else { ecritJ('P'); E.coups = 0; } } else { ecritJ('P'); passe(); } }
     affiche(); await raconte(); if (E === P && coup && E.fin == null && Core.menaces(E, cote).length) annonce(tr('Échec !'));
   }
 }
@@ -606,7 +610,7 @@ function aDeux() { // sur le même écran : chacun son personnage puis son paque
 // Salon : l'hôte est le camp 0 et tire la partie au sort
 let paquets = [null, null], gensL = [0, 1], encore = [false, false], hote = false;
 let recueE = 0;
-let tenuesL = [false, false], dosL = [0, 0]; const monDos = () => Tresors.mis('dos') ? 1 : 0; const VERSION = 9, motS = t => { $('motS').textContent = t; };
+let tenuesL = [false, false], dosL = [0, 0]; const monDos = () => Tresors.mis('dos') ? 1 : 0; const VERSION = 10, motS = t => { $('motS').textContent = t; };
 function salon() { rapide = false; $('titreS').textContent = tr('Contre un ami'); $('accueil').classList.add('cache'); $('choix').classList.add('cache'); $('salon').classList.remove('cache'); $('porte').classList.remove('cache'); $('hote').classList.add('cache'); motS(''); }
 function coupure(raison) { fermeTout(); offre(tr('Partie interrompue'), raison, [], null, [...(rapide && monPaquet ? [[tr('Autre adversaire'), () => { $('choix').classList.add('cache'); cherche(monPaquet); }]] : []), [tr('Retour à l’accueil'), () => { $('choix').classList.add('cache'); accueil(); }]]); }
 function debute() { if (!hote || !paquets[0] || !paquets[1]) return; const p = { classe: rapide ? 1 : 0, decks: paquets, gens: gensL.slice(), tenues: tenuesL.map(Number), dos: dosL.slice(), graine: alea(), noir: force ?? Math.random() < .5 }; encore = [false, false]; Salon.vide(); Salon.envoie({ t: 'go', ...p }); $('salon').classList.add('cache'); lanceDuo({ mode: 'ligne', cote: 0, ...p }); }
@@ -647,7 +651,7 @@ function contreRobot(d) { const [fort, niv] = forceBot(niveau.c || 800); cAdv = 
 $('rapide').onclick = () => { Sons.lance(); situe(() => choisitP(n => { moiP = n; atelier({ cle: CLE_P, titre: () => tr('{nom} : ton paquet', { nom: tr(PERSOS[n]) }), bouton: () => tr('Chercher un adversaire'), suite: cherche }); })); };
 $('quitteS').onclick = () => { tourS++; Salon.ferme(); $('salon').classList.add('cache'); accueil(); };
 function prendCarte(i) {
-  if (verrou) return; fermeP(); if (carte && carte.i === i) return annule(); const k = E.j[cote].main[i], C = CARTES[k]; if (mode === 'tuto' && etapeT().carte !== k) return Sons.jouer('non');
+  if (verrou) return; fermeP(); if (tri) { tri = tri.includes(i) ? [] : [...tri, i]; if (tri.length < 2) { Sons.jouer('choix'); return affiche(); } const l = tri; tri = null; return fais({ k: 'trie', l }); } if (carte && carte.i === i) return annule(); const k = E.j[cote].main[i], C = CARTES[k]; if (mode === 'tuto' && etapeT().carte !== k) return Sons.jouer('non');
   if (!Core.jouable(E, cote, k)) { Sons.jouer('non'); annule(); return dire(refus(k)); }
   choisie = -1; const rc = $('main').children[i].getBoundingClientRect(); depart = (rc.left + rc.width / 2) / innerWidth * 2 - 1; if (!C.n) return fais({ k: 'carte', i, cibles: [] }); Sons.jouer('carte'); carte = { i, C, cibles: [], permis: mode === 'tuto' ? etapeT().cibles : C.cibles(E, cote, []) }; affiche(); marquer();
 }
@@ -658,15 +662,17 @@ function promeut(m) {
   $('promo').classList.remove('cache'); z.firstChild.focus({ preventScroll: true });
 }
 const fermeP = () => $('promo').classList.add('cache');
-function annule() { carte = null; choisie = -1; affiche(); marquer(); }
+let tri = null; // les cartes choisies pour la défausse, ou null
+$('trie').onclick = () => { if (verrou || !E) return; const va = !tri; baisse(); annule(); tri = va ? [] : null; Sons.jouer('carte'); affiche(); };
+function annule() { tri = null; carte = null; choisie = -1; affiche(); marquer(); }
 function clicCase(i) {
-  if (verrou || !E) return; if (!$('promo').classList.contains('cache')) { fermeP(); return annule(); } if (mode === 'tuto' && !carte && (!etapeT().coup || !etapeT().coup.includes(i))) return Sons.jouer('non');
+  if (verrou || !E) return; if (tri) return annule(); if (!$('promo').classList.contains('cache')) { fermeP(); return annule(); } if (mode === 'tuto' && !carte && (!etapeT().coup || !etapeT().coup.includes(i))) return Sons.jouer('non');
   if (carte) {
     if (i < 0 || !carte.permis.includes(i)) { if (!doigt) return Sons.jouer('non'); Sons.jouer('carte'); return annule(); } carte.cibles.push(i); const { i: n, C, cibles } = carte;
     if (cibles.length === C.n) return fais({ k: 'carte', i: n, cibles }); carte.permis = C.cibles(E, cote, cibles); Sons.jouer('choix'); affiche(); return marquer();
   }
   if (choisie >= 0) { const m = vises.find(m => m.d === i); if (m && mode !== 'tuto' && E.b[m.a].t === 'P' && (m.d >> 3) === (cote ? 0 : 7) && !(E.b[m.d] && (E.b[m.d].bou || E.b[m.d].pie))) return promeut(m); if (m) return fais({ k: 'coup', a: m.a, d: m.d }); }
-  const p = i >= 0 && E.b[i]; choisie = p && p.c === cote && i !== choisie ? i : -1; if (choisie >= 0) { Sons.jouer('choix'); if (p.gel) dire(tr('Cette pièce est gelée')); else if (!Core.legauxDe(E, i).length) dire(...(Core.coupsDe(E, i).length ? [tr('Impossible'), tr('Ton roi serait en échec')] : [tr('Cette pièce ne peut pas bouger')])); else affiche(); } else affiche(); marquer();
+  const p = i >= 0 && E.b[i]; choisie = p && p.c === cote && i !== choisie ? i : -1; if (choisie >= 0) { Sons.jouer('choix'); if (p.gel) dire(tr('Cette pièce est gelée')); else if ((E.las || []).includes(p.id)) dire(tr('Déplacée par une carte'), tr('Elle ne prend rien ce tour')); else if (!Core.legauxDe(E, i).length) dire(...(Core.coupsDe(E, i).length ? [tr('Impossible'), tr('Ton roi serait en échec')] : [tr('Cette pièce ne peut pas bouger')])); else affiche(); } else affiche(); marquer();
 }
 function duel() { // commence le duel en cours de la partie ; la couleur est tirée au sort à chaque fois
   const e = ici(), garde = e.t === 'garde' ? e.r : 0, soi = !garde && course.roi > 3, D = course.duel; mode = 'solo'; if (D) noir = !!course.noir; else noir = course.noir = force ?? Math.random() < .5; sauve();
@@ -750,11 +756,17 @@ function offre(titre, texte, l, prendre, boutons, or = null, dense = false) { //
   for (const [t, f, sobre] of boutons) { const b = document.createElement('button'); b.className = 'btn' + (sobre ? ' sobre' : ''); b.textContent = t; b.onclick = f; $('suites').append(b); } $('choix').classList.remove('cache');
 }
 // --- Création du paquet, avant chaque partie
+// Trois paquets enregistrés (`CLE_PS` : { i, l }), pour l'histoire, le duel rapide, l'ami et le premier joueur. CLE_P garde toujours celui qui est choisi. Depuis le menu, le même écran sert d'encyclopédie
+const CLE_PS = 'gambit-paquets', lisPs = () => { const o = lis(CLE_PS); return o && Array.isArray(o.l) && o.l.length === 3 && o.l[o.i] !== undefined ? o : { i: 0, l: [lis(CLE_P), null, null] }; };
+function gardeP() { if (etape.cle !== CLE_P) return; const o = lisPs(); o.l[o.i] = paquet.slice(); ecris(CLE_PS, o); }
+function prendP(i) { gardeP(); const o = lisPs(); if (i === o.i) return; o.i = i; ecris(CLE_PS, o); paquet = allege(o.l[i]); if (!valide(paquet)) paquet = Core.DEPART.slice(); Sons.jouer('melange'); onglets3(); compteur(); filtrer(); }
+function onglets3() { const z = $('mesP'); z.classList.toggle('cache', etape.cle !== CLE_P); z.innerHTML = ''; const { i } = lisPs(); for (const n of [0, 1, 2]) { const b = document.createElement('button'); b.textContent = tr('Paquet {n}', { n: n + 1 }); b.setAttribute('aria-pressed', n === i); b.onclick = () => prendP(n); z.append(b); } }
+const LIVRE = { get cle() { return CLE_P; }, titre: () => tr('Toutes les cartes'), bouton: () => tr('Garder ce paquet'), suite: () => accueil() };
 const TAILLE = 12, CLE_P = 'gambit-paquet', valide = l => Array.isArray(l) && l.every(k => CARTES[k] && l.filter(x => x === k).length <= Core.maxi(k)) && l.length <= TAILLE, allege = l => Array.isArray(l) ? l.map((k, i) => CARTES[k] && CARTES[k].seule && l.indexOf(k) < i ? 'gourde' : k) : l; /* paquets d'avant la limite : la carte en trop devient une Gourde */ let paquet = [], etape = null, filtre = '';
 const SOLO = { cle: CLE_P, titre: 'Ton paquet', bouton: 'Prendre la route', suite: d => { course = { perso: heros, mal: malice.niv, roi: 0, deck: d, reliques: [], graine: alea(), trace: alea(), or: 3, mieux: [], pas: [], acte: 0 }; sauve(); route(); } }, FILTRES = [['', 'Toutes'], ['mien', 'Mon paquet'], ['assaut', 'Assaut'], ['sort', 'Sortilèges'], ['garde', 'Défense'], ['troupe', 'Troupes'], ['poison', 'Pièges']];
 const RANG = Object.keys(Cartes.FAM), ordre = Object.keys(CARTES).sort((a, b) => RANG.indexOf(Cartes.DE[a]) - RANG.indexOf(Cartes.DE[b]) || CARTES[a].prix - CARTES[b].prix);
 async function atelier(q = SOLO, encours) { const dit = x => typeof x === 'function' ? x() : tr(x); if (battues < 1) await cartesPretes(); // q : { cle, titre, bouton, suite(paquet) }
-  etape = q; paquet = allege(encours || lis(q.cle)); if (!valide(paquet)) paquet = Core.DEPART.slice(); $('titreP').textContent = dit(q.titre); $('jouer').textContent = dit(q.bouton); trie('');
+  etape = q; paquet = allege(encours || lis(q.cle)); if (!valide(paquet)) paquet = Core.DEPART.slice(); if (!encours && q.cle === CLE_P) { const o = lisPs(), l = allege(o.l[o.i]); if (valide(l)) paquet = l; } onglets3(); $('titreP').textContent = dit(q.titre); $('etal').classList.toggle('livre', q === LIVRE); $('jouer').textContent = dit(q.bouton); trie('');
   $('accueil').classList.add('cache'); $('choix').classList.add('cache'); $('qui').classList.add('cache'); $('paquet').classList.remove('cache'); const g = $('etal'); g.innerHTML = '';
   for (const k of ordre) { const d = document.createElement('div'); d.className = 'casier'; const b = auDoigt(boutonCarte(k), k, tr('Appuie encore pour l’ajouter'), () => compte(k, 1)), m = document.createElement('div'); m.className = 'nb'; m.innerHTML = '<button>−</button><span></span><button>+</button>'; m.firstChild.onclick = () => compte(k, -1); m.lastChild.onclick = () => compte(k, 1); m.firstChild.setAttribute('aria-label', tr('Retirer {nom}', { nom: CARTES[k].nom })); m.lastChild.setAttribute('aria-label', tr('Ajouter {nom}', { nom: CARTES[k].nom })); b.oncontextmenu = e => { e.preventDefault(); compte(k, -1); };
     b.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') bulle(e, CARTES[k].nom, CARTES[k].texte); }); b.onpointerleave = () => bulle(); d.dataset.k = k; d.append(b, m); g.append(d); } compteur(); if (!lis(CLE_A)) expliqueP();
@@ -772,7 +784,7 @@ const filtrer = () => { for (const d of $('etal').children) d.classList.toggle('
 function compte(k, n) { if (n > 0) { if (paquet.length >= TAILLE || paquet.filter(x => x === k).length >= Core.maxi(k)) { Sons.jouer('non'); return compteur(paquet.length >= TAILLE ? tr('Paquet plein : retire d’abord une carte.') : Core.maxi(k) < 2 ? tr('Une seule {nom} par paquet.', { nom: CARTES[k].nom }) : tr('Deux exemplaires au plus.')); } paquet.push(k); Sons.jouer('claque'); } else { const i = paquet.indexOf(k); if (i < 0) return; paquet.splice(i, 1); Sons.jouer('range'); } compteur(); }
 function compteur(mot) {
   for (const d of $('etal').children) { const n = paquet.filter(x => x === d.dataset.k).length; d.classList.toggle('vide', !n); d.querySelector('.nb span').textContent = n; }
-  const r = TAILLE - paquet.length, moy = paquet.reduce((s, k) => s + CARTES[k].prix, 0) / (paquet.length || 1); $('total').textContent = `${paquet.length} / ${TAILLE}`; $('mot').textContent = mot || (r ? tr('Encore {n} carte à choisir.|Encore {n} cartes à choisir.', { n: r }) : tr('Paquet prêt. Prix moyen : {n} énergie.', { n: moy.toLocaleString(Langue.code + '-u-nu-latn', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })); $('jouer').setAttribute('aria-disabled', !!r); if (!r) ecris(etape.cle, paquet);
+  const r = TAILLE - paquet.length, moy = paquet.reduce((s, k) => s + CARTES[k].prix, 0) / (paquet.length || 1); $('total').textContent = `${paquet.length} / ${TAILLE}`; $('mot').textContent = mot || (r ? tr('Encore {n} carte à choisir.|Encore {n} cartes à choisir.', { n: r }) : tr('Paquet prêt. Prix moyen : {n} énergie.', { n: moy.toLocaleString(Langue.code + '-u-nu-latn', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })); $('jouer').setAttribute('aria-disabled', !!r); if (!r) ecris(etape.cle, paquet); gardeP();
 }
 $('jouer').onclick = () => { if (paquet.length < TAILLE) return Sons.jouer('non'); ecris(etape.cle, paquet); $('paquet').classList.add('cache'); bulle(); etape.suite(paquet.slice()); };
 $('conseil').onclick = () => { paquet = Core.DEPART.slice(); Sons.jouer('carte'); compteur(); filtrer(); }; $('melange').onclick = () => { paquet = tire([...ordre, ...ordre.filter(k => Core.maxi(k) > 1)], TAILLE); Sons.jouer('melange'); compteur(); filtrer(); }; $('vider').onclick = () => { paquet = []; Sons.jouer('carte'); compteur(); filtrer(); };
@@ -835,15 +847,17 @@ async function montreS() {
   { const k = mieux(stats.cartes, x => x[0] / x[1] + x[1] * 1e-5).find(k => CARTES[k] && stats.cartes[k][1] >= 5 && stats.cartes[k][0]); if (k) ligne(d, tr('Carte porte-bonheur'), CARTES[k].nom + ' ·\u00a0' + tr('{n} %', { n: Math.round(stats.cartes[k][0] / stats.cartes[k][1] * 100) }).replace(' ', '\u00a0')); }
   { const k = mieux(stats.mats, x => x)[0]; if (k) ligne(d, tr('Pièce qui mate le plus'), tr(Core.NOMS[k]) + ' · ' + stats.mats[k]); const h = mieux(stats.heros, x => x[1]).find(n => PERSOS[n]); if (h) ligne(d, tr('Personnage favori'), tr(PERSOS[h])); }
 }
+$('mesCartes').onclick = () => { Sons.lance(); Sons.jouer('carte'); atelier(LIVRE); };
 $('mesStats').onclick = async () => { Sons.lance(); Sons.jouer('carte'); await montreS(); $('accueil').classList.add('cache'); $('stats').classList.remove('cache'); $('stats').scrollTop = 0; }; $('retourS').onclick = () => { Sons.jouer('carte'); bulle(); $('stats').classList.add('cache'); accueil(); };
 function finDuel() {
   eteint();
   if (mode === 'tuto') return finTuto(); if (mode === 'defi') return finDefi();
+  const nulT = () => E.rois ? tr('Deux rois seuls : partie nulle') : tr('Pat : partie nulle'), nulD = () => E.rois ? tr('Plus aucune carte ne peut ramener une pièce : personne ne gagne') : tr('Plus aucun coup possible, et pas d’échec : personne ne gagne');
   const P = E, offre = (...a) => attend(1.6).then(() => { if (E === P) offreMenu(...a); });
   rangeJ(); if (E.fin === 2) carnet = null; else noteS(E.fin === cote); dire(''); if (E.duo) { const nul = E.fin === 2, gagne = !nul && (mode === 'local' || E.fin === cote); score(nul ? .5 : E.fin === cote ? 1 : 0); if (!nul) Sons.jouer(gagne ? 'gagne' : 'perdu'); if (mode !== 'local' && !nul) gagneT({ ligne: 1, perdu: !gagne, tours: E.n, perso: gens()[cote], prises: E.j[1 - cote].morts.length }); if (gagne) { confettis(0, 4, 0, 160, 6); magie.gerbe(0, 3, 0, 60, '#ffd45c', 6, 3, .6); }
     const l = [[tr('Revanche'), () => { if (mode === 'local') return lanceDuo({ ...partie, graine: alea(), noir: !partie.noir }); if (mode === 'robot') return contreRobot(partie.decks[cote]); encore[hote ? 0 : 1] = true; Salon.envoie({ t: 'encore' }); if (hote && encore[1]) return debute(); $('suites').querySelector('button').remove(); document.querySelector('#choix p').textContent = (partie.classe ? tr('On attend sa réponse…') : tr('En attente de ton ami…')); }]]; if (mode === 'local') l.push([tr('Changer de paquets'), aDeux, 1]); if (partie.classe) l.push([tr('Autre adversaire'), () => { const d = partie.decks[cote]; Salon.ferme(); fermeTout(); cherche(d); }, 1]); l.push([tr('Quitter'), () => $('menu').onclick(), 1]);
-    return offre(nul ? tr('Pat : partie nulle') : tr('{nom} l’emporte', { nom: tr(PERSOS[gens()[E.fin]]) }), (nul ? tr('Plus aucun coup possible, et pas d’échec : personne ne gagne') : mode === 'local' ? tr('Échec et mat') : gagne ? tr('Tu as gagné') : tr('Tu as perdu')) + '. ' + tr('Tour {n}', { n: E.n }) + '.' + gain + (mode === 'ligne' && encore[hote ? 1 : 0] ? (partie.classe ? ' ' + tr('Il veut sa revanche.') : ' ' + tr('Ton ami veut sa revanche.')) : ''), [], null, l); }
-  if (E.fin === 2) { delete course.duel; course.reprise = (course.reprise || 0) + 1; sauve(); return offre(tr('Pat : partie nulle'), tr('Plus aucun coup possible, et pas d’échec : personne ne gagne') + '. ' + tr('Le duel recommence.'), [], null, [[tr('Rejouer le duel'), () => { $('choix').classList.add('cache'); duel(); }], [tr('Menu'), () => quitte(), 1]]); } // l'aide du camp reste acquise
+    return offre(nul ? nulT() : tr('{nom} l’emporte', { nom: tr(PERSOS[gens()[E.fin]]) }), (nul ? nulD() : mode === 'local' ? tr('Échec et mat') : gagne ? tr('Tu as gagné') : tr('Tu as perdu')) + '. ' + tr('Tour {n}', { n: E.n }) + '.' + gain + (mode === 'ligne' && encore[hote ? 1 : 0] ? (partie.classe ? ' ' + tr('Il veut sa revanche.') : ' ' + tr('Ton ami veut sa revanche.')) : ''), [], null, l); }
+  if (E.fin === 2) { delete course.duel; course.reprise = (course.reprise || 0) + 1; sauve(); return offre(nulT(), nulD() + '. ' + tr('Le duel recommence.'), [], null, [[tr('Rejouer le duel'), () => { $('choix').classList.add('cache'); duel(); }], [tr('Menu'), () => quitte(), 1]]); } // l'aide du camp reste acquise
   const R = chef(E), g = E.garde, soi = !!E.double; delete course.duel; delete course.aide; if (!E.fin) { course.combos = Core.retiens(course.combos, E); if (!g && !soi && E.memo && E.memo.arme) course.armes = [...new Set([...(course.armes || []), course.roi])]; }
   const prises = E.j[1].morts.length; if (E.fin) { gagneT({ perdu: 1, prises }); ecris(CLE, null); Sons.jouer('perdu'); return offre(E.temps ? tr('La nuit tombe') : tr('Échec et mat'), E.temps ? tr('Son armée est la plus forte : {nom} garde le passage.', { nom: R.nom }) + ' ' + tr('Ton aventure s’arrête ici.') : tr('{nom} garde l’échiquier. Tour {n}.', { nom: R.nom, n: E.n }) + ' ' + tr('Ton aventure s’arrête ici.'), [], null, [[tr('Nouvelle partie'), nouvelle], [tr('Menu'), () => quitte(), 1]]); }
   gagneT({ roi: g ? null : course.roi, tours: E.n, dame: E.j[0].morts.includes('D'), perso: E.j[0].perso, fuis: E.j[0].fuis || 0, prises, cartes: E.j[0].jouees, par: E.par, nu: !E.b.some(p => p && p.c === 1), mal: course.mal || 0 });

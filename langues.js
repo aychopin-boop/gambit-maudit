@@ -9,7 +9,7 @@ const LISTE = {
   ja: { nom: '日本語', titre: '"Shippori Mincho"', texte: '"Hiragino Sans","Yu Gothic UI",Meiryo,"Noto Sans CJK JP"', css: 'Shippori+Mincho:wght@800', peu: 1, serre: 1 },
   hi: { nom: 'हिन्दी', titre: 'Martel', texte: 'Mukta', css: 'Martel:wght@800&family=Mukta:wght@500;700;800' },
   ar: { nom: 'العربية', titre: '"El Messiri"', texte: 'Almarai', css: 'El+Messiri:wght@700&family=Almarai:wght@700;800', dir: 'rtl' } };
-const page = typeof window !== 'undefined', V = 15; let code = 'fr', mots = {}, essai = 0; const L = () => LISTE[code];
+const page = typeof window !== 'undefined', V = 16; let code = 'fr', mots = {}, essai = 0; const L = () => LISTE[code];
 const tr = (s, o = {}) => { let t = mots[s] ?? s; if (t.includes('|')) { const [un, des] = t.split('|'); t = (code === 'fr' || code === 'pt' ? o.n < 2 : o.n === 1) ? un : des; } return t.replace(/{(\w+)}/g, (_, k) => o[k]); };
 const suit = objets => { for (const o of Object.values(objets)) for (const p of ['nom', 'texte', 'regle']) if (o[p]) { const s = o[p]; Object.defineProperty(o, p, { get: () => tr(s), enumerable: true }); } }; // cartes, reliques, rois : leurs textes suivent la langue
 suit(Core.CARTES); suit(Core.RELIQUES); suit(Core.ROIS); suit(Core.GARDES); suit([Core.DOUBLE]);

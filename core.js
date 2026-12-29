@@ -149,7 +149,7 @@ const CARTES = {
   elan: { nom: 'Élan', prix: 3, n: 0, texte: 'Joue deux coups ce tour.', jouable: E => E.coups === 1 && !E.second, effet: E => { E.coups = 2; dit(E, 'elan', {}); } },
   bouclier: { nom: 'Bouclier', prix: 2, usure: 2, n: 1, texte: 'La première attaque contre cette pièce rebondit, pendant 2 tours adverses. Pas la dame.', dire: ['Choisis une de tes pièces, sauf la dame'], cibles: (E, c) => mienne(E, c, p => !p.bou && p.t !== 'D'), effet: (E, c, [i]) => majP(E, i, { bou: CARTES.bouclier.usure ? CARTES.bouclier.usure + 1 : 99 }) },
   gel: { nom: 'Coup de froid', prix: 2, n: 1, texte: 'Une pièce adverse ne peut plus bouger pendant 2 tours.', dire: ['Choisis une pièce adverse'], cibles: (E, c) => sienne(E, c, p => !p.gel), effet: (E, c, [i]) => majP(E, i, { gel: 2 }) },
-  recrue: { nom: 'Recrue', prix: 2, n: 1, texte: 'Un pion rejoint ton camp, sur tes trois premières rangées.', dire: ['Choisis une case vide'], cibles: (E, c) => cases(i => vide(E, i) && (c ? (i >> 3) > 4 && i < 56 : (i >> 3) < 3 && i > 7)),
+  recrue: { nom: 'Recrue', prix: 2, n: 1, usages: 2, texte: 'Un pion rejoint ton camp, sur tes trois premières rangées. Chaque exemplaire sert deux fois par duel.', dire: ['Choisis une case vide'], cibles: (E, c) => cases(i => vide(E, i) && (c ? (i >> 3) > 4 && i < 56 : (i >> 3) < 3 && i > 7)),
     effet: (E, c, [i]) => nait(E, i, 'P', c) },
   mur: { nom: 'Rempart', prix: 1, n: 1, texte: 'Un mur bloque une case vide pendant 3 tours.', dire: ['Choisis une case vide'], cibles: E => cases(i => vide(E, i) && !E.sol[i]), effet: (E, c, [i]) => pose(E, i, { k: 'mur', n: 3, c }) },
   bottes: { nom: 'Fer à cheval', prix: 2, n: 1, texte: 'Cette pièce saute aussi comme un cavalier. Pas la dame. Une seule transformation par pièce.', dire: ['Choisis une de tes pièces, sauf la dame'], cibles: (E, c) => mienne(E, c, p => !p.cav && p.t !== 'C' && p.t !== 'D' && !transforme(E, c, p)), effet: (E, c, [i]) => majP(E, i, { cav: 1 }) },
@@ -218,7 +218,7 @@ const RELIQUES = {
   cachet: { nom: 'Cachet de cire', texte: 'Une carte jouée sur quatre est gratuite.' },
   fil: { nom: 'Fil d’or', texte: 'Une même pièce peut porter la Couronne et le Fer à cheval.' },
   mouchoir: { nom: 'Mouchoir de la reine', texte: 'Quand tu perds ta dame, gagne 4 énergies.' },
-  de: { nom: 'Dé pipé', texte: 'Si tu commences ton tour avec une carte ou moins en main, pioche une carte de plus.' },
+  de: { nom: 'Dé pipé', texte: 'Tous les 3 tours, gagne 1 énergie.' },
   clochette: { nom: 'Clochette fêlée', texte: 'Finis ton tour en mettant le roi adverse en échec : gagne 1 énergie.' },
   manche: { nom: 'Manche large', texte: 'Commence chaque duel avec 2 cartes de plus.' },
 };
@@ -232,11 +232,21 @@ const ROIS = [
 ];
 
 // Les gardes du chemin : un duel court, la moitié des pièces. `rang` et `pions` : les colonnes occupées, vues avec les blancs
-const DUREE = 30, REGLE_G = 'Duel court, avec moitié moins de pièces. Après 30 tours, la plus forte armée l’emporte.';
+const DUREE = 30;
+// Trois adversaires par acte (`acte`). Chacun a son tour à lui : `reliques`, `sol` (posé au début, voir `plante`) ou `effet` tous les `tous` tours (voir `manege`)
 const GARDES = [
-  { nom: 'Le Bûcheron', regle: REGLE_G, prof: 1, flou: .5, bourde: .25, rang: 'T...RFC.', pions: 'PP.PPPP.', deck: ['tambour', 'mur', 'foudre', 'gel', 'catapulte', 'brocante', 'palissade', 'piege', 'ronces'] },
-  { nom: 'Le Passeur', regle: REGLE_G, prof: 2, flou: .4, rang: 'TC..R.FT', pions: '.PPPPPP.', deck: ['vol', 'sabotage', 'grappin', 'bourrasque', 'echange', 'gel', 'recrue', 'bouclier', 'gourde', 'brocante'] },
-  { nom: 'L’Alchimiste', regle: REGLE_G, prof: 2, flou: .1, prudent: 1, rang: 'T..DRF..', pions: 'P.PPPP.P', deck: ['metamorphose', 'crapaud', 'recrue', 'couronne', 'conversion', 'foudre', 'elan', 'gourde', 'recrue', 'brocante'] },
+  { acte: 0, nom: 'Le Bûcheron', regle: 'Deux remparts barrent le centre pendant 6 tours.', sol: ['mur', 6, [27, 36]], prof: 1, flou: .5, bourde: .25, rang: 'T...RFC.', pions: 'PP.PPPP.', deck: ['tambour', 'mur', 'foudre', 'gel', 'catapulte', 'brocante', 'palissade', 'piege', 'ronces'] },
+  { acte: 1, nom: 'Le Passeur', regle: 'Tous les 5 tours, il te prend 1 énergie : c’est le péage.', effet: 'peage', tous: 5, prof: 1, flou: .6, bourde: .25, rang: 'TC.FRF..', pions: '.PPPPPP.', deck: ['mur', 'sabotage', 'grappin', 'bourrasque', 'echange', 'gel', 'recrue', 'bouclier', 'gourde', 'brocante'] },
+  { acte: 2, nom: 'L’Alchimiste', regle: 'Tous les 9 tours, il change un de ses pions en cavalier.', effet: 'mue', tous: 9, prof: 2, flou: .4, bourde: .08, prudent: 1, rang: 'T..DRF..', pions: 'P.PPPP.P', deck: ['metamorphose', 'crapaud', 'recrue', 'couronne', 'conversion', 'foudre', 'elan', 'gourde', 'recrue', 'brocante'] },
+  { acte: 0, nom: 'Le Braconnier', regle: 'Il a caché des ronces sur trois cases du milieu.', sol: ['ronce', 999, 3], prof: 1, flou: .7, bourde: .35, rang: 'T..FRC..', pions: '.PPPPPP.', deck: ['ronces', 'grappin', 'gel', 'foudre', 'mur', 'brocante', 'tambour', 'echange', 'balai'] },
+  { acte: 0, nom: 'L’Épouvantail', regle: 'Tous les 8 tours, un pion repousse dans son camp.', effet: 'pousse', tous: 8, prof: 1, flou: .8, bourde: .4, rang: 'T..FR.C.', pions: 'P.PPPP..', deck: ['tambour', 'mur', 'gel', 'bourrasque', 'brocante', 'gourde', 'ronces', 'balai'] },
+  { acte: 1, nom: 'L’Empoisonneur', regle: 'Le duel commence avec deux cases infectées au milieu.', sol: ['inf', 4, 2], prof: 2, flou: .3, rang: 'T.F.R.C.', pions: 'PPPPPP..', deck: ['infection', 'crapaud', 'nuage', 'gel', 'piege', 'gourde', 'brocante', 'echange', 'ronces'] },
+  { acte: 1, nom: 'Le Capitaine pirate', regle: 'Tous les 5 tours, il allume une bombe sur une case vide du milieu.', effet: 'bombe', tous: 5, prof: 2, flou: .3, rang: 'T.F.RC..', pions: '.PPPPPP.', deck: ['canon', 'vol', 'grappin', 'foudre', 'elan', 'brocante', 'gourde', 'trappe', 'bouclier'] },
+  { acte: 2, nom: 'L’Archimage des glaces', regle: 'Tous les 4 tours, il gèle un de tes pions.', effet: 'gele', tous: 4, prof: 2, flou: .1, prudent: 1, rang: 'T.FDR...', pions: 'P.PPPPP.', deck: ['gel', 'verglas', 'bourrasque', 'mur', 'conversion', 'foudre', 'bouclier', 'gourde', 'brocante'] },
+  { acte: 2, nom: 'Le Garde-frontière', regle: 'Ses tours commencent avec un bouclier.', reliques: ['enclume'], prof: 1, flou: .5, prudent: 1, rang: 'T.C.RF.T', pions: 'PPP.PPPP', deck: ['mur', 'palissade', 'bouclier', 'tambour', 'gel', 'elan', 'gourde', 'brocante'] },
+  { acte: 3, nom: 'Le Prince du carnaval', regle: 'Tous les 4 tours, une rangée du milieu glisse.', effet: 'fou', tous: 4, prof: 3, flou: 0, prudent: 1, rang: 'TC.DRF..', pions: 'P.PPPPP.', deck: ['conversion', 'confusion', 'elan', 'vol', 'miroir', 'foudre', 'metamorphose', 'gourde', 'brocante'] },
+  { acte: 3, nom: 'Le Jongleur', regle: 'Il commence avec 2 cartes et 2 énergies de plus.', reliques: ['manche', 'cierge'], prof: 2, flou: 0, prudent: 1, rang: 'T.FDRF..', pions: '.PPPPPP.', deck: ['bombe', 'elan', 'conversion', 'perroquet', 'vol', 'foudre', 'canon', 'gourde', 'brocante'] },
+  { acte: 3, nom: 'Le Dompteur', regle: 'Tous les 8 tours, un cavalier fantôme le sert pendant 3 tours.', effet: 'fauve', tous: 8, prof: 2, flou: .3, prudent: 1, rang: 'TC..RFCT', pions: 'PPP.PPPP', deck: ['bottes', 'mercenaire', 'tambour', 'elan', 'rouleau', 'conversion', 'gel', 'gourde', 'brocante'] },
 ];
 // Le dernier château, caché : le joueur affronte son double (`E.double`), avec son paquet, ses reliques et son pouvoir. Il s'ouvre si chaque roi a été battu avec sa propre arme (`ARMES`, dans l'ordre des rois)
 const ARMES = [['recrue', 'renfort'], ['infection', 'nuage'], ['gel', 'verglas'], ['seisme']], DUREE_D = 50, DOUBLE = { nom: 'Ton double', regle: 'Il a ton paquet, tes reliques, ton pouvoir et tes meilleurs enchaînements. Après 50 tours, la plus forte armée l’emporte.', prof: 3, flou: 0, prudent: 1 };
@@ -282,20 +292,23 @@ function jouerCarte(E, iMain, cibles = []) {
   const moins = cadeau(E, c, k); J.energie -= prix(E, c, k); if (moins) { J.don = 1; dit(E, 'cadeau', { c }); } if (offerte(E, c, k)) J.offertes.splice(J.offertes.indexOf(k), 1); J.jouees++; J.main.splice(iMain, 1); dit(E, 'carte', { c, carte: k, cibles, i: iMain }); dit(E, 'energie', { c, n: J.energie });
   if (E.memo && !c) { E.memo.cartes.push(k); E.memo.l.push(k); if (!E.garde && !E.double && !E.defi && ARMES[E.roi].includes(k) && !E.memo.arme) { E.memo.arme = 1; dit(E, 'arme', {}); } }
   if (E.double && c) { E.suite = [...(E.suite || []), k]; const s = E.suite.slice().sort().join(), q = E.double.find(x => x.l.slice().sort().join() === s); if (q && !(E.dits || []).includes(s)) { E.dits = [...(E.dits || []), s]; dit(E, 'souvenir', { l: q.l }); } }
-  C.effet(E, c, cibles); J.defausse.push(k); E.j.forEach(oublie); return true;
+  C.effet(E, c, cibles); if (!C.usages || J.reste && J.reste[k] > 0) { J.defausse.push(k); if (C.usages) J.reste = { ...J.reste, [k]: J.reste[k] - 1 }; } /* `usages` : combien de fois sert un exemplaire ; épuisé, il quitte le duel au lieu d'aller à la défausse */ E.j.forEach(oublie); return true;
 }
 
 // --- Déroulement
-function nouveau({ roi = 0, deck = DEPART, reliques = [], graine = 1, noir = false, duo = null, niv = null, garde = 0, mieux = [], bonus = 0, perso, mal = 0, double = null } = {}) { // garde : 1 à 3, un duel court ; mieux : cartes à 1 énergie de moins ; bonus : énergie de départ en plus pour l'adversaire ; // duo : paquet du camp 1, tenu par un humain ; // noir : le joueur a les noirs, l'adversaire commence, roi et dame échangent leurs places
+function nouveau({ roi = 0, deck = DEPART, reliques = [], graine = 1, noir = false, duo = null, niv = null, garde = 0, mieux = [], bonus = 0, perso, mal = 0, double = null, aide = 0 } = {}) { // aide : ce qu'a donné le camp d'entraînement (1 : énergie, 2 : cartes, 3 : boucliers sur les tours, que toutes les armées ont) ; // garde : 1 à 3, un duel court ; mieux : cartes à 1 énergie de moins ; bonus : énergie de départ en plus pour l'adversaire ; // duo : paquet du camp 1, tenu par un humain ; // noir : le joueur a les noirs, l'adversaire commence, roi et dame échangent leurs places
   const R = double ? { deck, reliques } : garde ? GARDES[garde - 1] : ROIS[roi], E = { b: Array(64).fill(null), sol: Array(64).fill(null), noir, tour: noir ? 1 : 0, n: noir ? 0 : 1, coups: 1, second: false, ep: null, rou: 0, fin: null, ids: 0, roi, ...(garde ? { garde } : {}), ...(mal ? { mal } : {}), ...(double ? { double } : {}), ...(duo ? {} : { memo: { cartes: [], tours: [], l: [], s: 0 } }), duo: !!duo, ...(niv ? { niv } : {}), graine, evts: [], j: [] };
   (noir ? 'TCFRDFCT' : 'TCFDRFCT').split('').forEach((t, x) => { for (const c of [0, 1]) { E.b[c * 56 + x] = { id: ++E.ids, t, c }; E.b[(c ? 48 : 8) + x] = { id: ++E.ids, t: 'P', c }; } });
   if (garde) for (let x = 0; x < 8; x++) for (const c of [0, 1]) { const q = noir ? 7 - x : x; if (R.rang[q] === '.') E.b[c * 56 + x] = null; else E.b[c * 56 + x].t = R.rang[q]; if (R.pions[q] === '.') E.b[(c ? 48 : 8) + x] = null; }
-  [[deck, reliques], duo ? [duo, []] : [[...R.deck, ...melange(E, (R.plus || []).slice()).slice(0, 2)], R.reliques || []]].forEach(([d, r], c) => E.j.push({ energie: c === E.tour ? 0 : 1, pioche: melange(E, d.slice()), main: [], defausse: [], morts: [], jouees: 0, reliques: r.slice() }));
+  [[deck, reliques], duo ? [duo, []] : [[...R.deck, ...melange(E, (R.plus || []).slice()).slice(0, 2)], R.reliques || []]].forEach(([d, r], c) => E.j.push({ energie: c === E.tour ? 0 : 1, pioche: melange(E, d.slice()), main: [], defausse: [], morts: [], jouees: 0, reliques: r.slice() })); for (const J of E.j) for (const k of J.pioche) if (CARTES[k].usages > 1) J.reste = { ...J.reste, [k]: ((J.reste || {})[k] || 0) + CARTES[k].usages - 1 };
   if (mal >= 4 && !garde) { const l = VOLEES.filter(r => !E.j[1].reliques.includes(r)); if (l.length) E.j[1].reliques.push(pris(E, l)); }
   for (const c of [0, 1]) { pioche(E, c, (a(E, c, 'manche') ? 5 : 3) - (!c && mal >= 3 ? 1 : 0)); if (a(E, c, 'cierge')) E.j[c].energie += 2; if (a(E, c, 'enclume')) for (const i of mienne(E, c, p => p.t === 'T')) change(E, i, { bou: 99 }); }
-  if (mieux.length) E.j[0].mieux = mieux.slice(); E.j[1].energie += bonus + (mal >= 1 && !garde ? 3 : 0); if (perso != null) E.j[0].perso = perso; if (double) { if (mieux.length) E.j[1].mieux = mieux.slice(); if (perso != null) E.j[1].perso = perso; } debut(E); E.evts.length = 0; return E;
+  if (mieux.length) E.j[0].mieux = mieux.slice(); E.j[1].energie += bonus + (mal >= 1 && !garde ? 3 : 0); if (perso != null) E.j[0].perso = perso; if (double) { if (mieux.length) E.j[1].mieux = mieux.slice(); if (perso != null) E.j[1].perso = perso; } if (aide === 1) E.j[0].energie = Math.min(ENERGIE_MAX, E.j[0].energie + 3); if (aide === 2) pioche(E, 0, 2); if (aide === 3) for (const i of mienne(E, 0, p => p.t === 'T')) change(E, i, { bou: 99 }); if (garde && R.sol) plante(E, R.sol); debut(E); E.evts.length = 0; return E;
 }
-function debut(E) { E.coups = 1; E.second = false; E.rou = 0; if (E.double) E.suite = []; if (E.memo && !E.tour) E.memo.s = evalue(E, 0); const gain = (E.tour && !E.duo && chef(E).pauvre && E.n % 2 ? 0 : 1) + (E.mal >= 5 && E.tour && !E.garde && E.n % 3 === 0 ? 1 : 0) + (E.double && E.tour && E.n % 4 === 0 ? 1 : 0); if (gain) gagne(E, E.tour, gain); if (a(E, E.tour, 'de') && E.j[E.tour].main.length < 2) { dit(E, 'relique', { c: E.tour, r: 'de' }); pioche(E, E.tour, 1); } pioche(E, E.tour, 1); dit(E, 'tour', { c: E.tour, n: E.n }); }
+function plante(E, [k, n, ou]) { // des cases précises, ou autant de cases tirées au sort au milieu, moitié pour chaque camp
+  const l = Array.isArray(ou) ? ou : []; while (l.length < ou) { const i = pris(E, cases(i => (l.length % 2 ? (i >> 3) === 4 : (i >> 3) === 3) && !l.includes(i))); l.push(i); } for (const i of l) E.sol[i] = { k, n, c: 1 };
+}
+function debut(E) { E.coups = 1; E.second = false; E.rou = 0; if (E.double) E.suite = []; if (E.memo && !E.tour) E.memo.s = evalue(E, 0); const gain = (E.tour && !E.duo && chef(E).pauvre && E.n % 2 ? 0 : 1) + (E.mal >= 5 && E.tour && !E.garde && E.n % 3 === 0 ? 1 : 0) + (E.double && E.tour && E.n % 4 === 0 ? 1 : 0); if (gain) gagne(E, E.tour, gain); if (E.n % 3 === 0 && a(E, E.tour, 'de')) gagne(E, E.tour, 1, 'de'); pioche(E, E.tour, 1); dit(E, 'tour', { c: E.tour, n: E.n }); }
 function finTour(E) {
   if (E.fin != null) return; const c = E.tour; if (!c) souviens(E); if (a(E, c, 'clochette') && echec(E, 1 - c)) gagne(E, c, 1, 'clochette');
   for (let i = 0; i < 64; i++) { const p = E.b[i]; if (!p || p.c !== c) continue; if (p.gel) majP(E, i, { gel: p.gel - 1 }); if (p.bou && p.bou < 99) majP(E, i, { bou: p.bou - 1 }); if (p.ref) { if (p.ref <= 1) tue(E, i, 'reflet'); else change(E, i, { ref: p.ref - 1 }); } }
@@ -312,6 +325,14 @@ function hante(E) { // deuxième malédiction, au début du tour du roi : sa pre
   const l = cases(i => i > 39 && vide(E, i) && !E.sol[i]).filter(i => { E.b[i] = { id: 0, t, c: 1, m: 1 }; const non = echec(E, 0); E.b[i] = null; return !non; }), y = Math.max(...l.map(i => i >> 3)); if (!l.length) return; // le plus près possible du bord
   E.hante = 1; M.splice(k, 1); dit(E, 'hante', {}); nait(E, pris(E, l.filter(i => i >> 3 === y)), t, 1);
 }
+// Le tour des adversaires du chemin. Le joueur va jouer : rien de ce qui arrive ne doit mettre son roi en échec
+function manege(E, ef, dire) {
+  const sur = (i, p) => { const a = E.b[i]; E.b[i] = p; const non = echec(E, 0); E.b[i] = a; return !non; }, milieu = i => (i >> 3) > 1 && (i >> 3) < 6;
+  if (ef === 'fou') { dire(); return seisme(E, 2 + Math.floor(hasard(E) * 4)); }
+  if (ef === 'peage') { if (!E.j[0].energie) return; dire(); E.j[0].energie--; dit(E, 'energie', { c: 0, n: E.j[0].energie }); return gagne(E, 1, 1); }
+  const l = ef === 'gele' ? mienne(E, 0, p => p.t === 'P' && !p.gel) : ef === 'mue' ? mienne(E, 1, p => p.t === 'P').filter(i => sur(i, { ...E.b[i], t: 'C' })) : ef === 'bombe' ? cases(i => milieu(i) && vide(E, i) && !E.sol[i]) : cases(i => (ef === 'pousse' ? (i >> 3) === 6 : (i >> 3) > 4) && vide(E, i) && !E.sol[i] && sur(i, { id: 0, t: ef === 'pousse' ? 'P' : 'C', c: 1, m: 1 }));
+  if (!l.length) return; const i = pris(E, l); dire(); if (ef === 'gele') majP(E, i, { gel: 1 }); else if (ef === 'mue') CARTES.adoubement.effet(E, 1, [i]); else if (ef === 'bombe') pose(E, i, { k: 'bombe', n: 2, c: 1 }); else if (ef === 'pousse') nait(E, i, 'P', 1); else nait(E, i, 'C', 1, { ref: 4 });
+}
 function manche(E) { // après le coup de l'adversaire : le plateau vit
   E.n++; const neufs = [], bombes = [];
   for (let i = 0; i < 64; i++) {
@@ -324,9 +345,10 @@ function manche(E) { // après le coup de l'adversaire : le plateau vit
   }
   for (const i of bombes) { dit(E, 'boum', { i }); for (const j of autour(i)) if (E.b[j] && E.b[j].t !== 'R') tue(E, j, 'boum'); }
   for (const [i, n, c] of neufs) pose(E, i, { k: 'inf', n, c });
-  const ef = E.duo || E.defi ? '' : chef(E).effet, dire = () => { dit(E, 'roi', { ef }); gagne(E, 1, chef(E).don); }; // sa magie lui rapporte aussi de l'énergie
+  const ef = E.duo || E.defi ? '' : chef(E).effet, dire = () => { dit(E, 'roi', { ef }); if (chef(E).don) gagne(E, 1, chef(E).don); }; // sa magie lui rapporte aussi de l'énergie
   if (ef === 'malade' && E.n % 4 === 0) { const l = cases(i => (i >> 3) > 1 && (i >> 3) < 5 && !E.sol[i]); if (l.length) { dire(); pose(E, pris(E, chef(E).vise ? viseRot(E) : l), { k: 'inf', n: 4, c: 1 }); } }
   if (ef === 'givre' && E.n % 3 === 0) { const l = mienne(E, 0, p => !p.gel); const i = !l.length ? -1 : chef(E).vise ? viseGel(E) : pris(E, l); if (i >= 0) { dire(); majP(E, i, { gel: 1 }); } }
+  if (E.garde && ef) { if (E.n % chef(E).tous === 0) manege(E, ef, dire); return; }
   if (ef === 'fou' && E.n % 3 === 0) { dire(); seisme(E, 2 + Math.floor(hasard(E) * 4)); }
 }
 

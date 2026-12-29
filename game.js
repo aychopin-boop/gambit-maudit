@@ -603,7 +603,7 @@ function aDeux() { // sur le même écran : chacun son personnage puis son paque
 // Salon : l'hôte est le camp 0 et tire la partie au sort
 let paquets = [null, null], gensL = [0, 1], encore = [false, false], hote = false;
 let recueE = 0;
-let tenuesL = [false, false], dosL = [0, 0]; const monDos = () => Tresors.mis('dos') ? 1 : 0; const VERSION = 7, motS = t => { $('motS').textContent = t; };
+let tenuesL = [false, false], dosL = [0, 0]; const monDos = () => Tresors.mis('dos') ? 1 : 0; const VERSION = 8, motS = t => { $('motS').textContent = t; };
 function salon() { rapide = false; $('titreS').textContent = tr('Contre un ami'); $('accueil').classList.add('cache'); $('choix').classList.add('cache'); $('salon').classList.remove('cache'); $('porte').classList.remove('cache'); $('hote').classList.add('cache'); motS(''); }
 function coupure(raison) { fermeTout(); offre(tr('Partie interrompue'), raison, [], null, [...(rapide && monPaquet ? [[tr('Autre adversaire'), () => { $('choix').classList.add('cache'); cherche(monPaquet); }]] : []), [tr('Retour à l’accueil'), () => { $('choix').classList.add('cache'); accueil(); }]]); }
 function debute() { if (!hote || !paquets[0] || !paquets[1]) return; const p = { classe: rapide ? 1 : 0, decks: paquets, gens: gensL.slice(), tenues: tenuesL.map(Number), dos: dosL.slice(), graine: alea(), noir: force ?? Math.random() < .5 }; encore = [false, false]; Salon.vide(); Salon.envoie({ t: 'go', ...p }); $('salon').classList.add('cache'); lanceDuo({ mode: 'ligne', cote: 0, ...p }); }
